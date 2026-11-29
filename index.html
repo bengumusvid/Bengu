@@ -19948,6 +19948,9 @@ const V={car:{n:'Sedan Evo',col:'#f1f3f6',max:10000,acc:11,w:1,steer:1,cam:1100,
 sport:{n:'Supercarro',col:'#d4141c',max:17500,acc:12,w:1.04,steer:1.15,cam:850,cab:600,k:'sport',d:'Rápido e ágil'},
 trailer:{n:'Camião c/ reboque',col:'#c1121f',max:10000,acc:24,w:1.05,steer:.6,cam:3300,cab:2400,k:'trailer',d:'Carga pesada'},
 truck:{n:'Camião',col:'#1e78d8',max:10000,acc:20,w:1.05,steer:.72,cam:2000,cab:1750,k:'truck',d:'Pesado e lento'}};
+/* BENGU: velocidade a subir (km/h) numa subida muito inclinada (inclinação 0,30 ou mais). Camião 30 km/h, turismo 50 a 60 km/h. Em subidas mais suaves sobe mais depressa (velocidade = força / inclinação). */
+const CLIMB={car:55,muscle:58,suv:52,sport:60,truck:30,trailer:30};
+const hillCap=sl=>sl<.04?1e9:(CLIMB[S.veh]||55)*50*.3/Math.min(sl,.3);
 const ld=()=>{try{return JSON.parse(localStorage.getItem('ev_s2'))||{}}catch(e){return{}}};
 const S=Object.assign({ctl:'setas',cam:'tras',snd:'1',inv:'0',veh:'car',dif:'normal',acc:'auto'},ld());
 const sv_=()=>{try{localStorage.setItem('ev_s2',JSON.stringify(S))}catch(e){}};
@@ -19965,7 +19968,13 @@ const rg=(a,b)=>a+R()*(b-a),sg_=()=>R()<.5?-1:1;
 function cityLeg(nm){const a=segs.length;road(10,30,10,0,0,0,'j');for(let k=0,n=5+Math.floor(R()*3);k<n;k++){road(15,30,15,R()<.45?sg_()*rg(.8,2.4):0,0,0);road(10,25,10,0,0,0,'j')}for(let i=a;i<segs.length;i++)segs[i].city=nm}
 function openLeg(k){road(40,130,40,sg_()*rg(.6,2),50,1);road(25,60,25,sg_()*rg(5,6),0,2);road(40,110,40,sg_()*rg(1,3),-50,2);road(30,50,30,sg_()*rg(2,3.5),0,1);
  road(20,90,20,sg_()*rg(2,3.5),0,1,'m');road(20,70,20,sg_()*rg(2.5,4.5),-6,1,'m');road(20,80,20,sg_()*rg(2,4),6,1,'m');road(35,90,35,sg_()*rg(1,2.5),35,1);road(35,70,35,sg_()*rg(4.5,6),-35,2);road(20,70,20,0,0,0)}
-CITIES.forEach((nm,k)=>{cityLeg(nm);openLeg(k)});road(30,30,30,0,-ly/SEG,0);
+/* BENGU: troço de montanha — subidas e descidas muito inclinadas (inclinação média 0,33 / 0,22 / 0,34), curvas fechadas no cume, parte em terra batida. A subida soma +66 e a descida -66, por isso volta sempre à altura inicial. */
+function mountainLeg(k){const a=sg_(),b=sg_(),c2=sg_(),d2=sg_();
+ road(25,50,25,a*rg(3,4.5),33,2);road(15,35,15,-a*rg(5,6),0,2);
+ road(25,50,25,b*rg(2.5,4),-22,2);road(20,40,20,-b*rg(4.5,6),0,2,'m');
+ road(25,50,25,c2*rg(3,4.5),33,2,'m');road(15,35,15,-c2*rg(5,6),0,2,'m');
+ road(30,70,30,d2*rg(2.5,4),-44,2);road(20,60,20,0,0,1)}
+CITIES.forEach((nm,k)=>{cityLeg(nm);openLeg(k);mountainLeg(k)});road(30,30,30,0,-ly/SEG,0);
 const N0=3000;
 const N=segs.length,L=N*SEG;
 segs.forEach(s=>{s.p1.y=s.y1;s.p2.y=s.y});
@@ -19987,7 +19996,7 @@ segs.forEach(s=>{const i=s.i,z=s.z,sd2=()=>R()<.5?-1:1;
  if(z>0&&i%2===0&&!s.m)[-1,1].forEach(d=>s.spr.push({t:'g',off:d*1.14,hw:0}));if(i%70===0)s.spr.push({t:'s',off:1.22,hw:.05,lim:pick([30,50,80])})});
 /* ---------- estado ---------- */
 let rev=0,revT=0,phi=0,phi0=0,sm=0,mOK=false,rn=0,wasRn=0,cyc=0,lmM=0,nL=false,st='menu',pos=0,spd=0,x=.5,sv=0,dmg=0,ov=0,bonus=0,dist=0,inv=0,T=0,dayT=0,nt=0,lm=0,shake=0,fr=0,blink=0,wa=0,tilt=0,neu=0,raw=0,lastJ=null,sw=0;
-const K={l:0,r:0,up:0,dn:0},Hd={},ind={L:0,R:0,hz:0},puffs=[];
+let stpF=false,stpT=-99;const K={l:0,r:0,up:0,dn:0},Hd={},ind={L:0,R:0,hz:0},puffs=[];
 const lights=[];let lives=3,lastLv=1,curLim=50,lastGi=0,ovT=0,abk=0;
 const ls=i=>{const t=(T+i*.37)%16;return t<8?'g':t<10?'y':'r'};
 const lv=()=>1+Math.floor(score()/150);const score=()=>Math.max(0,Math.floor(dist/1000)+ov*50+bonus);
@@ -20384,11 +20393,11 @@ function upd(dt){T+=dt;lightning(dt);if(st==='play')cyc+=dt;blink=Math.floor(T*2
  const v=V[S.veh],mxs=v.max*(S.dif==='easy'?.9:1),sg=segs[Math.floor((pos+PZ)/SEG)%N],br=Hd.br||K.dn,gas=S.acc==='auto'?1:(Hd.gas||K.up);inv-=dt;
  const off=Math.abs(x)>(sg.j?4.9:1.05);let cap=sg.m?Math.min(mxs*.55,4000):mxs;if(off)cap=Math.min(cap,mxs*.3);
  abk=0;if(d.as>.9)for(const o of objs){if(o.t!=='c'||o.on)continue;const dz=((o.z-(pos+PZ)+L*1.5)%L)-L/2;if(dz>0&&dz<2600&&Math.abs(o.off-x)<.45&&spd>o.v){cap=Math.min(cap,Math.max(o.v,0));abk=1;break}}
- if(rev){const cR=1000;if(spd>0)spd=Math.max(0,spd-mxs/3*dt);else if(gas&&!br)spd=Math.max(-cR,spd-mxs/v.acc*1.3*dt);else if(br)spd=Math.min(0,spd+mxs/3.2*dt);else spd=Math.min(0,spd+mxs/20*dt);if(off)spd=Math.max(spd,-cR*.4);revT+=dt;if(spd<-80&&revT>.8){revT=0;beep(880,.1)}}else{const slp=(sg.y-sg.y1)/SEG,rr=Math.max(0,spd)/mxs;let ga=-slp*mxs*.45;const hv=(v.k==='truck'||v.k==='trailer'),uc=hv?3000:8000;
+ if(rev){const cR=1000;if(spd>0)spd=Math.max(0,spd-mxs/3*dt);else if(gas&&!br)spd=Math.max(-cR,spd-mxs/v.acc*1.3*dt);else if(br)spd=Math.min(0,spd+mxs/3.2*dt);else spd=Math.min(0,spd+mxs/20*dt);if(off)spd=Math.max(spd,-cR*.4);revT+=dt;if(spd<-80&&revT>.8){revT=0;beep(880,.1)}}else{const slp=(sg.y-sg.y1)/SEG,rr=Math.max(0,spd)/mxs;let ga=-slp*mxs*.45;const hv=(v.k==='truck'||v.k==='trailer'),uc=hv?3000:8000,hcp=hillCap(slp),stp=slp>.2;if(stp&&!stpF&&T-stpT>20){stpT=T;toast(hv?'⛰ Subida muito inclinada — o camião sobe devagar':'⛰ Subida muito inclinada — o motor perde velocidade',2400)}stpF=stp;
  if(gas&&!br){const ea=mxs/v.acc*(1.05-.5*rr);if(ga<0&&(rr<.12||spd<uc))ga=Math.max(ga,-ea*.7);spd+=(ea+ga)*dt}
  else{const dr=mxs/28*(1+2*Math.abs(spd)/mxs);if(Math.abs(spd)<dr*dt+1){if(Math.abs(ga)>dr)spd+=Math.sign(ga)*(Math.abs(ga)-dr)*dt;else spd=0}else spd+=(ga-Math.sign(spd)*dr)*dt}
  if(br){const bk=mxs/(3.2+1.6*rn)*dt;spd=spd>0?Math.max(0,spd-bk):Math.min(0,spd+bk)}
- if(off&&spd>0)spd-=mxs/4*dt;if(spd>cap)spd=Math.max(cap,spd-mxs*.5*dt);if(slp>.015&&spd>uc)spd=Math.max(uc,spd-mxs*.3*dt);spd=Math.max(-900,spd)}
+ if(off&&spd>0)spd-=mxs/4*dt;const cp2=Math.min(cap,hcp);if(spd>cp2)spd=Math.max(cp2,spd-mxs*.5*dt);if(slp>.015&&spd>uc)spd=Math.max(uc,spd-mxs*.3*dt);spd=Math.max(-900,spd)}
  let tg=K.r-K.l+(Hd.R||0)-(Hd.L||0);if(S.ctl==='volante')tg+=wa/60;if(S.ctl==='tilt')tg+=tilt;tg=cl(tg,-1,1);sv+=(tg-sv)*Math.min(1,dt*6);
  const r=Math.abs(spd)/mxs;x+=sv*dt*1.5*v.steer*Math.min(1,Math.abs(spd)/700)*(1-.25*r)*(1-.15*rn);x-=dt*.22*r*r*sg.c;if(sg.m)x+=Math.sin(T*5.3+pos*.001)*dt*.3*r;
  if(Math.abs(x)>1&&!sg.j)x-=Math.sign(x)*(Math.abs(x)-.95)*dt*(.4+d.as*1.6);

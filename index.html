@@ -20236,14 +20236,25 @@ function mkBus(){const w=KD.bus.w,len=w*3.9,H=w*1.9,hb=w*.5,E=envTex(),g=new THR
  bm=new THREE.MeshPhysicalMaterial({color:'#f2b705',metalness:.4,roughness:.35,clearcoat:.7,clearcoatRoughness:.15,envMap:E,envMapIntensity:1}),
  gl=new THREE.MeshPhysicalMaterial({color:'#0a1118',metalness:.9,roughness:.05,envMap:E,envMapIntensity:1.3}),
  tm=new THREE.MeshBasicMaterial({color:'#8c1515'}),il=new THREE.MeshBasicMaterial({color:'#4a3004'}),ir=new THREE.MeshBasicMaterial({color:'#4a3004'}),rv=new THREE.MeshBasicMaterial({color:'#6a6a6a'}),
- dk=M3('#0b0b0d',{roughness:.8}),wt=M3('#eef0f2',{roughness:.5}),tire=M3('#101012',{roughness:.95}),rm=M3('#c9ced4',{metalness:.9,roughness:.2}),hl=new THREE.MeshBasicMaterial({color:'#fff6c4'}),dst=new THREE.MeshBasicMaterial({color:'#ff9d00'}),
- B=(a,b,c,m,x,y,z)=>B3(a,b,c,m,x,y,z);
- g.add(B(w,H*.78,len,bm,0,H*.59,0),B(w*1.006,H*.3,len*.9,gl,0,H*.64,0),B(w*.92,H*.34,6,gl,0,H*.65,T(0)-3),B(w*.92,H*.3,6,gl,0,H*.64,T(1)+3),
-  B(w*1.004,H*.06,len*.98,wt,0,H*.47,0),B(w*1.002,H*.12,len*.96,dk,0,H*.26,0),B(w*.98,H*.06,40,dk,0,H*.24,T(0)-20),B(w*.98,H*.06,40,dk,0,H*.24,T(1)+20),
-  B(w*.6,H*.07,6,dst,0,H*.9,T(0)-4),B(w*.55,H*.05,len*.22,wt,0,H*.995,T(.3)),B(w*.55,H*.05,len*.22,wt,0,H*.995,T(.62)),
-  B(w*.14,H*.07,8,hl,-w*.36,H*.3,T(0)-5),B(w*.14,H*.07,8,hl,w*.36,H*.3,T(0)-5),
-  B(w*.12,H*.1,8,tm,-w*.4,H*.34,T(1)+5),B(w*.12,H*.1,8,tm,w*.4,H*.34,T(1)+5),
-  B(w*.09,H*.05,8,il,-w*.4,H*.44,T(1)+5),B(w*.09,H*.05,8,ir,w*.4,H*.44,T(1)+5),B(w*.07,H*.05,8,rv,-w*.22,H*.34,T(1)+5));
+ dk=M3('#0b0b0d',{roughness:.8}),wt=M3('#eef0f2',{roughness:.5}),tire=M3('#101012',{roughness:.95}),rm=M3('#c9ced4',{metalness:.9,roughness:.2}),hl=new THREE.MeshBasicMaterial({color:'#fff6c4'}),dst=new THREE.MeshBasicMaterial({color:'#ff9d00'}),am=new THREE.MeshBasicMaterial({color:'#ffb000'}),
+ B=(a,b,c,m,x,y,z)=>B3(a,b,c,m,x,y,z),Rt=(m,rx,rz)=>{m.rotation.x=rx||0;m.rotation.z=rz||0;return m};
+ g.add(B(w,H*.78,len,bm,0,H*.59,0),B(w*1.006,H*.3,len*.9,gl,0,H*.64,0),B(w*1.004,H*.06,len*.98,wt,0,H*.47,0),B(w*1.002,H*.12,len*.96,dk,0,H*.26,0),
+  B(w*.55,H*.05,len*.22,wt,0,H*.995,T(.3)),B(w*.55,H*.05,len*.22,wt,0,H*.995,T(.62)),
+  /* FRENTE: nariz saliente, pára-brisas inclinado, grelha, faróis, painel de destino, escovas e espelhos */
+  B(w*1.01,H*.32,len*.03,bm,0,H*.4,T(0)-len*.012),B(w*1.03,H*.09,len*.04,dk,0,H*.21,T(0)-len*.018),B(w*.52,H*.15,10,dk,0,H*.38,T(0)-len*.03),
+  B(w*.46,H*.012,12,rm,0,H*.33,T(0)-len*.031),B(w*.46,H*.012,12,rm,0,H*.37,T(0)-len*.031),B(w*.46,H*.012,12,rm,0,H*.41,T(0)-len*.031),
+  B(w*.22,H*.1,12,hl,-w*.38,H*.43,T(0)-len*.03),B(w*.22,H*.1,12,hl,w*.38,H*.43,T(0)-len*.03),B(w*.12,H*.045,12,am,-w*.4,H*.33,T(0)-len*.03),B(w*.12,H*.045,12,am,w*.4,H*.33,T(0)-len*.03),
+  B(w*.96,H*.44,12,dk,0,H*.67,T(0)-6),Rt(B(w*.9,H*.38,8,gl,0,H*.67,T(0)-14),.16),Rt(B(w*.98,H*.08,len*.05,bm,0,H*.96,T(0)-4),.35),
+  B(w*.68,H*.09,8,dk,0,H*.9,T(0)-12),B(w*.6,H*.065,8,dst,0,H*.9,T(0)-16),
+  Rt(B(w*.4,H*.012,6,dk,-w*.2,H*.52,T(0)-18),0,.12),Rt(B(w*.4,H*.012,6,dk,w*.2,H*.52,T(0)-18),0,-.12),
+  B(w*.12,H*.02,w*.03,dk,-w*.56,H*.72,T(.03)),B(w*.12,H*.02,w*.03,dk,w*.56,H*.72,T(.03)),B(w*.03,H*.17,w*.08,dk,-w*.62,H*.68,T(.03)),B(w*.03,H*.17,w*.08,dk,w*.62,H*.68,T(.03)),
+  B(8,H*.62,len*.075,gl,w*.504,H*.57,T(.07)),B(10,H*.62,5,dk,w*.505,H*.57,T(.07)),
+  B(8,H*.2,len*.08,dk,w*.503,H*.33,T(.3)),B(8,H*.2,len*.08,dk,w*.503,H*.33,T(.43)),B(8,H*.2,len*.08,dk,w*.503,H*.33,T(.56)),B(8,H*.2,len*.08,dk,-w*.503,H*.33,T(.3)),B(8,H*.2,len*.08,dk,-w*.503,H*.33,T(.43)),B(8,H*.2,len*.08,dk,-w*.503,H*.33,T(.56)),
+  /* TRÁS: vidro pequeno, tampa do motor com grelhas, pára-choques e matrícula */
+  B(w*.7,H*.16,6,gl,0,H*.8,T(1)+3),B(w*.86,H*.34,6,dk,0,H*.42,T(1)+3),B(w*.8,H*.014,8,rm,0,H*.3,T(1)+5),B(w*.8,H*.014,8,rm,0,H*.36,T(1)+5),B(w*.8,H*.014,8,rm,0,H*.42,T(1)+5),B(w*.8,H*.014,8,rm,0,H*.48,T(1)+5),B(w*.8,H*.014,8,rm,0,H*.54,T(1)+5),
+  B(w*1.02,H*.08,len*.03,dk,0,H*.22,T(1)+len*.012),B(w*.26,H*.065,8,wt,0,H*.29,T(1)+7),
+  B(w*.12,H*.1,10,tm,-w*.4,H*.66,T(1)+5),B(w*.12,H*.1,10,tm,w*.4,H*.66,T(1)+5),
+  B(w*.09,H*.05,10,il,-w*.4,H*.56,T(1)+5),B(w*.09,H*.05,10,ir,w*.4,H*.56,T(1)+5),B(w*.07,H*.05,10,rv,-w*.22,H*.66,T(1)+5));
  const r=w*.22;g.userData={bm,tm,il,ir,rv,wh:[],fs:[],env:v=>{bm.envMapIntensity=v;gl.envMapIntensity=1.3*v}};
  /* 3 eixos: 1 à frente e 2 atrás (eixo duplo traseiro) */[[-1,.14],[1,.14],[-1,.7],[1,.7],[-1,.83],[1,.83]].forEach(p=>{const s=p[0],o=new THREE.Group(),t=Yh(r,w*.24,tire),m=Yh(r*.6,w*.25,rm),h=Yh(r*.2,w*.26,dk);t.rotation.z=m.rotation.z=h.rotation.z=Math.PI/2;o.add(t,m,h);const pv=new THREE.Group();pv.position.set(s*hb*.8,r,T(p[1]));pv.add(o);g.add(pv);g.userData.wh.push(o);if(p[1]<.3)g.userData.fs.push(pv)});
  const sh=new THREE.Mesh(new THREE.PlaneGeometry(w*1.5,len*1.2),new THREE.MeshBasicMaterial({map:TX.sh,transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=4;g.add(sh);return g}

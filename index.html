@@ -19969,11 +19969,12 @@ function cityLeg(nm){const a=segs.length;road(10,30,10,0,0,0,'j');for(let k=0,n=
 function openLeg(k){road(40,130,40,sg_()*rg(.6,2),50,1);road(25,60,25,sg_()*rg(5,6),0,2);road(40,110,40,sg_()*rg(1,3),-50,2);road(30,50,30,sg_()*rg(2,3.5),0,1);
  road(20,90,20,sg_()*rg(2,3.5),0,1,'m');road(20,70,20,sg_()*rg(2.5,4.5),-6,1,'m');road(20,80,20,sg_()*rg(2,4),6,1,'m');road(35,90,35,sg_()*rg(1,2.5),35,1);road(35,70,35,sg_()*rg(4.5,6),-35,2);road(20,70,20,0,0,0)}
 /* BENGU: troço de montanha — subidas e descidas muito inclinadas (inclinação média 0,33 / 0,22 / 0,34), curvas fechadas no cume, parte em terra batida. A subida soma +66 e a descida -66, por isso volta sempre à altura inicial. */
-function mountainLeg(k){const a=sg_(),b=sg_(),c2=sg_(),d2=sg_();
- road(25,50,25,a*rg(3,4.5),33,2);road(15,35,15,-a*rg(5,6),0,2);
- road(25,50,25,b*rg(2.5,4),-22,2);road(20,40,20,-b*rg(4.5,6),0,2,'m');
- road(25,50,25,c2*rg(3,4.5),33,2,'m');road(15,35,15,-c2*rg(5,6),0,2,'m');
- road(30,70,30,d2*rg(2.5,4),-44,2);road(20,60,20,0,0,1)}
+function mountainLeg(k){const a=sg_(),b=sg_(),c2=sg_(),d2=sg_(),G=[5,6,8,9].indexOf(k)>=0;
+ /* G = Chimoio, Tete, Nampula e Pemba (Cabo Delgado): subidas mais compridas e mais inclinadas (inclinação média 0,41, picos de 0,65) */
+ road(G?40:25,G?90:50,G?40:25,a*rg(3,4.5),G?70:33,2);road(G?25:15,G?55:35,G?25:15,-a*rg(5,6),0,2);
+ road(G?40:25,G?90:50,G?40:25,b*rg(2.5,4),G?-45:-22,2);road(G?25:20,G?55:40,G?25:20,-b*rg(4.5,6),0,2,'m');
+ road(G?40:25,G?90:50,G?40:25,c2*rg(3,4.5),G?70:33,2,'m');road(G?25:15,G?55:35,G?25:15,-c2*rg(5,6),0,2,'m');
+ road(G?50:30,G?130:70,G?50:30,d2*rg(2.5,4),G?-95:-44,2);road(20,60,20,0,0,1)}
 CITIES.forEach((nm,k)=>{cityLeg(nm);openLeg(k);mountainLeg(k)});road(30,30,30,0,-ly/SEG,0);
 const N0=3000;
 const N=segs.length,L=N*SEG;

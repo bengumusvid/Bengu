@@ -20048,8 +20048,8 @@ let pYw=0,pYv=0,pdv=0,sqT=0,fxT=0,OID=0,fxS=null;const PDN=[],NO=[],PFX=[],FXM=w
 var dirtBl=[],dirtAcc=0,wipOn=0,wipT=0,wipS=0,wipA=2.9,gT0=0,hornN=null,hornF=0,dirtWarn=0;var wdBl=[],wdAcc=0,wdWarn=0,wdDry=0;let stpF=false,stpT=-99;const K={l:0,r:0,up:0,dn:0},Hd={},ind={L:0,R:0,hz:0},puffs=[];
 const lights=[];let lives=3,lastLv=1,curLim=50,lastGi=0,ovT=0,abk=0;
 const ls=i=>{const t=(T+i*.37)%16;return t<8?'g':t<10?'y':'r'};
-/* NÍVEL por distância: 1 nível a cada 5 km (1 km = 180 000 unidades). Para mudar, altere o 5. */
-const lv=()=>1+Math.floor(dist/(5*180000));const score=()=>Math.max(0,Math.floor(dist/1000)+ov*50+bonus);
+/* NÍVEL por distância: 1 nível a cada 2 km (1 km = 180 000 unidades). Para mudar, altere o 2. */
+const lv=()=>1+Math.floor(dist/(2*180000));const score=()=>Math.max(0,Math.floor(dist/1000)+ov*50+bonus);
 const camH=()=>{const v=V[S.veh];return S.cam==='alta'?v.cam*2.4:S.cam==='tras'?v.cam:S.cam==='capo'?v.cab-150:v.cab};
 /* ---------- desenho ---------- */
 function rq(s,a,b,c){const p=s.p1,q=s.p2;X.fillStyle=c;X.beginPath();X.moveTo(p.sx+p.sw*a,p.sy+1);X.lineTo(p.sx+p.sw*b,p.sy+1);X.lineTo(q.sx+q.sw*b,q.sy);X.lineTo(q.sx+q.sw*a,q.sy);X.fill()}

@@ -20048,7 +20048,8 @@ let pYw=0,pYv=0,pdv=0,sqT=0,fxT=0,OID=0,fxS=null;const PDN=[],NO=[],PFX=[],FXM=w
 var dirtBl=[],dirtAcc=0,wipOn=0,wipT=0,wipS=0,wipA=2.9,gT0=0,hornN=null,hornF=0,dirtWarn=0;var wdBl=[],wdAcc=0,wdWarn=0,wdDry=0;let stpF=false,stpT=-99;const K={l:0,r:0,up:0,dn:0},Hd={},ind={L:0,R:0,hz:0},puffs=[];
 const lights=[];let lives=3,lastLv=1,curLim=50,lastGi=0,ovT=0,abk=0;
 const ls=i=>{const t=(T+i*.37)%16;return t<8?'g':t<10?'y':'r'};
-const lv=()=>1+Math.floor(score()/150);const score=()=>Math.max(0,Math.floor(dist/1000)+ov*50+bonus);
+/* NÍVEL por distância: 1 nível a cada 5 km (1 km = 180 000 unidades). Para mudar, altere o 5. */
+const lv=()=>1+Math.floor(dist/(5*180000));const score=()=>Math.max(0,Math.floor(dist/1000)+ov*50+bonus);
 const camH=()=>{const v=V[S.veh];return S.cam==='alta'?v.cam*2.4:S.cam==='tras'?v.cam:S.cam==='capo'?v.cab-150:v.cab};
 /* ---------- desenho ---------- */
 function rq(s,a,b,c){const p=s.p1,q=s.p2;X.fillStyle=c;X.beginPath();X.moveTo(p.sx+p.sw*a,p.sy+1);X.lineTo(p.sx+p.sw*b,p.sy+1);X.lineTo(q.sx+q.sw*b,q.sy);X.lineTo(q.sx+q.sw*a,q.sy);X.fill()}
@@ -20710,9 +20711,18 @@ const pxw=()=>x*RW;
 const toastEl=$('#ev_toast');let tt;function toast(m,ms){toastEl.textContent=m;toastEl.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>toastEl.style.opacity=0,ms||1500)}
 const DF={easy:{lv:5,tr:10,onr:.3,om:.8,mg:.8,as:1,pen:0},normal:{lv:3,tr:16,onr:.45,om:1,mg:.92,as:.6,pen:1},hard:{lv:3,tr:24,onr:.5,om:1.15,mg:1,as:.15,pen:1}};
 const df=()=>DF[S.dif]||DF.normal;
-function spawn(){for(let i=objs.length-1;i>=0;i--)if(objs[i].t==='c')objs.splice(i,1);const d=df();
- for(let q=0;q<Math.round(d.tr*N/N0);q++){const onc=R()<d.onr?1:0,kd=R()<.16?'truck':pick(['hatch','sedan','sedan','suv','van','sport']);
-  objs.push({t:'c',z:7000+R()*(L-12000),off:onc?-.5:.5,v:onc?-(1300+R()*500):(850+R()*850)*(kd==='truck'?.8:1),col:pick(cc),tr:kd==='truck',kd:kd,on:onc,ah:0})}for(let i=0;i<40;i++)trafSep()}
+/* NÍVEL = nº de carros de trânsito por km. Só há trânsito numa janela de 3 km à volta do jogador (1 km = 180 000 unidades, pois km/h = unidades/50), por isso o jogo não fica lento. */
+const KM_U=180000,TW=KM_U*1.5,TN=KM_U*1.1;
+const trafN=()=>Math.round(lv()*3);
+function trafNew(){const kd=R()<.16?'truck':pick(['hatch','sedan','sedan','suv','van','sport']);const onc=R()<df().onr?1:0;
+  return {t:'c',z:0,off:onc?-.5:.5,v:onc?-(1300+R()*500):(850+R()*850)*(kd==='truck'?.8:1),col:pick(cc),tr:kd==='truck',kd:kd,on:onc,ah:0}}
+/* coloca o carro fora da vista do jogador: entre 1,1 e 1,5 km à frente ou atrás */
+function trafPlace(o){const pz=pos+PZ,d=(R()<.5?-1:1)*(TN+R()*(TW-TN));o.z=((pz+d)%L+L)%L;o.v0=undefined;o.vc=undefined;o.wr=0;o.ct=0;o.ch=0;o.yv=0;o.yw=0;o.dn=null;o.dv=0}
+function spawn(){for(let i=objs.length-1;i>=0;i--)if(objs[i].t==='c')objs.splice(i,1);const n=trafN();for(let q=0;q<n;q++){const o=trafNew();trafPlace(o);objs.push(o)}for(let i=0;i<40;i++)trafSep()}
+/* a cada frame: carros que saem da janela voltam do outro lado; o nº total acompanha o nível */
+function trafUpd(){const pz=pos+PZ,n=trafN();let c=0;for(const o of objs){if(o.t!=='c')continue;c++;const d=((o.z-pz+L*1.5)%L)-L/2;if(Math.abs(d)>TW)trafPlace(o)}
+ while(c<n){const o=trafNew();trafPlace(o);objs.push(o);c++}
+ for(let i=objs.length-1;c>n&&i>=0;i--)if(objs[i].t==='c'){objs.splice(i,1);c--}}
 function reset(){dirtReset();pYw=pYv=0;PDN.length=0;pdv=0;PFX.length=0;lastCity=null;rev=0;revT=0;sm=0;rn=0;wasRn=0;cyc=0;nt=0;lm=0;lmM=0;nL=false;pos=(cityStart[+S.cid||0]||0)*SEG;spd=0;x=.5;sv=0;dmg=0;cd=0;cr=0;fuel=100;ef=0;lt=0;ov=0;bonus=0;dist=0;inv=0;lastJ=null;lastLv=1;curLim=50;lastGi=Math.floor((pos+PZ)/SEG);ovT=0;abk=0;lives=df().lv;spawn();stopsInit();placeThings();pax=0;bsy=null;
  objs.forEach(o=>{if(o.t==='w'){o.off=o.side*1.35;o.cr=0;o.done=0;o.wk=0}})}
 let bkS=0;/* BENGU: relé do pisca — tic (acende) e toc (apaga) */
@@ -20835,7 +20845,7 @@ function trafSep(){for(let k=0;k<2;k++){const a=[];for(const o of objs)if(o.t===
   if(gap<mg*.8){const push=mg*.8-gap;o.z=((o.z-sg*push)%L+L)%L}}}}
 function upd(dt){T+=dt;if(!!Hd.hn!==!!hornF){hornF=Hd.hn?1:0;if(hornF)hornStart();else hornStop()}if(st!=='play'&&st!=='pause'&&hornN){Hd.hn=0;hornF=0;hornStop()}fxUpd(dt);lightning(dt);if(st==='play')cyc+=dt;blink=Math.floor(T*2.5)%2;if(blink!==bkS){bkS=blink;if(st==='play'&&(ind.L||ind.R||ind.hz))tick(blink)}{const wt=st==='play'?cl(Math.sin(cyc/480*TAU*1.9+4.9)*1.8-.95,0,1):0;rn+=cl(wt-rn,-dt/8,dt/6);if(rn>.3&&!wasRn){wasRn=1;toast('🌧 Começou a chover — estrada molhada, liga o limpa-brisas 🧹 e trava com calma',3200)}else if(rn<.08&&wasRn){wasRn=0;toast('🌤 A chuva parou',1600)}}{const tg=(cyc%480)<300?0:1;nt+=cl(tg-nt,-dt/25,dt/25);if((tg===1)!==nL){nL=tg===1;lmM=0}if(!lmM&&st==='play'){const w2=nt>.3?(lm||1):nt<.1?0:lm;if(w2!==lm){lm=w2;$('#ev_lt').classList.toggle('on',lm>0);$('#ev_lt').textContent=lm===2?'🔦':'💡'}}}if(shake>0)shake-=dt;
  const d=df(),dm=st==='play'?(1+Math.min(.15,.012*(lv()-1)))*d.om:1;
- for(const o of objs)o.z=(o.z+o.v*dt*(o.on?dm:1)+L)%L;trafSep();
+ for(const o of objs)o.z=(o.z+o.v*dt*(o.on?dm:1)+L)%L;trafUpd();trafSep();
  if(ac&&st!=='play'){gn.gain.setTargetAtTime(0,ac.currentTime,.1);ng.gain.setTargetAtTime(0,ac.currentTime,.1)}if(st==='menu'){pos=(pos+2600*dt)%L;return}if(st!=='play')return;
  const v=V[S.veh],mxs=v.max*(S.dif==='easy'?.9:1)*DFC[Math.min(cd,6)],sg=segs[Math.floor((pos+PZ)/SEG)%N],br=Hd.br||K.dn,gas=S.acc==='auto'?1:(Hd.gas||K.up);inv-=dt;
  const bE=x>0?(sg.bay||0):0,off=Math.abs(x)>(sg.j?4.9:1.05+bE);let cap=sg.m&&v.k!=='suv'?Math.min(mxs*.55,4000):mxs;if(off)cap=Math.min(cap,mxs*.3);
@@ -20871,7 +20881,7 @@ function upd(dt){T+=dt;if(!!Hd.hn!==!!hornF){hornF=Hd.hn?1:0;if(hornF)hornStart(
  if(sg.j===1&&sg!==lastJ){lastJ=sg;if(ls(sg.i)==='r'&&spd>mxs*.08){const p=d.pen?100:50,lost=Math.min(cr,5+Math.floor(Math.random()*6));bonus-=p;cr-=lost;toast('🚦 Sinal vermelho! −'+p+' pts'+(lost?' · −'+lost+' 💰':''))}else if(spd>0){const gc=30+Math.floor(Math.random()*21);cr+=gc;toast('🚦 Sinal respeitado +'+gc+' 💰',1500);beep(880,.06)}}else if(!sg.j)lastJ=null;
  const gi=Math.floor((pos+PZ)/SEG);if(gi<lastGi)lastGi=gi-1;for(let k=lastGi+1;k<=gi;k++){const s2=segs[k%N];for(const sp of s2.spr)if(sp.t==='s')curLim=sp.lim}lastGi=gi;
  const kmh=spd/50;if(d.pen&&kmh>curLim*1.15+8){ovT+=dt;if(ovT>4){ovT=0;bonus-=10;toast('📸 Excesso de velocidade −10')}}else ovT=Math.max(0,ovT-dt*2);if(kmh>3&&kmh<=curLim*1.1+2){lt+=dt;if(lt>10){lt=0;cr++;toast('✅ Limite de velocidade respeitado +1 💰',1500);beep(740,.05)}}else if(kmh>curLim*1.15+8)lt=0;
- if(sg.city!==lastCity)cT=sg.city?5:0;if(cT>0)cT-=dt;cEnter.style.display=(st==='play'&&sg.city&&cT>0)?'block':'none';if(sg.city!==lastCity){lastCity=sg.city;if(sg.city)toast('🏙 '+sg.city,2400)}if(!!sg.m!==lastMud){lastMud=!!sg.m;toast(lastMud?'🌲 Terra batida — vai devagar':'🛣 Estrada asfaltada',2600)}dirtUpd(dt,st==='play'&&!!sg.m,Math.abs(spd)/Math.max(1,V[S.veh].max));const l=lv();if(l>lastLv){lastLv=l;toast('⬆ Nível '+l,1200)}
+ if(sg.city!==lastCity)cT=sg.city?5:0;if(cT>0)cT-=dt;cEnter.style.display=(st==='play'&&sg.city&&cT>0)?'block':'none';if(sg.city!==lastCity){lastCity=sg.city;if(sg.city)toast('🏙 '+sg.city,2400)}if(!!sg.m!==lastMud){lastMud=!!sg.m;toast(lastMud?'🌲 Terra batida — vai devagar':'🛣 Estrada asfaltada',2600)}dirtUpd(dt,st==='play'&&!!sg.m,Math.abs(spd)/Math.max(1,V[S.veh].max));const l=lv();if(l>lastLv){lastLv=l;toast('⬆ Nível '+l+' · '+l+' carros/km',1500)}
  if(S.ctl==='tilt'&&!tiltOK&&(tcT+=dt)>2.5){S.ctl='setas';sv_();ui();toast('Inclinação indisponível — usa os botões ◀ ▶',2600)}
  if(S.veh==='bus')busUpd(dt,pos+PZ);if(ac)engine(r,v,gas&&!br,off,sg.m,dt)}
 let ac,osc,gn,o2,o3,lf,fl,ng,nfl,gPrev=1,dip=0,gG=1,rpmS=.25,shT=0;

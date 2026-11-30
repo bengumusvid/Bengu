@@ -19922,7 +19922,7 @@ root.insertAdjacentHTML('beforeend',`<style>/* BENGU: Garagem — escolher o ve�
 <div class="ov" id="ev_map"><b>🗺️ Mapa — estradas, cidades e ruas</b><canvas id="ev_mc" width="960" height="540" style="max-width:92vw;max-height:62vh;border-radius:12px"></canvas><div style="font-size:12px;opacity:.85">⚪ Estradas reais · 🟡 Rota do jogo · 🏙 Cidades · 🔴 Tu</div><button class="bt" id="ev_mx">✕ Fechar</button></div>
 <div class="ov on" id="ev_menu"><div class="mw">
 <div class="mL"><h1>🚗 Simulação de condução</h1><p id="ev_msg" style="margin:0">Escolhe o veículo e toca em Jogar</p><button class="bt" id="ev_gb">🚘 Garagem</button></div>
-<div class="mR"><div id="ev_mopts"></div><p class="how">◀ ▶ para virar · TRAVÃO para parar · ultrapassa os carros lentos · para no sinal vermelho 🚦 · à noite liga as luzes 💡 · 📯 buzina · 🧹 limpa-brisas (a lama suja o vidro)</p>
+<div class="mR"><div id="ev_mopts"></div><p class="how">◀ ▶ para virar · TRAVÃO para parar · ultrapassa os carros lentos · respeita os sinais 🚦 para ganhar créditos (passar no vermelho tira) · à noite liga as luzes 💡 · 📯 buzina · 🧹 limpa-brisas (a lama suja o vidro)</p>
 <div class="row"><button class="bt" id="ev_play">▶ Jogar</button><button class="bt s" id="ev_city">🏙 Cidade</button><button class="bt s" id="ev_bs2">⚙</button><button class="bt s" id="ev_bk2">← Jogos</button></div></div></div></div>
 <div class="ov" id="ev_gar"><h2>🚘 Garagem</h2><p style="margin:0;opacity:.85;font-size:13px">👈 Desliza para a esquerda ou para a direita para escolher o veículo 👉</p><div id="ev_gn"><button id="ev_gp" aria-label="Veículo anterior">◀</button><span id="ev_gt"></span><button id="ev_gnx" aria-label="Próximo veículo">▶</button></div><div id="ev_cols"></div><div id="ev_cards"></div><button class="bt" id="ev_gx">✔ Conduzir este</button></div>
 <div class="ov" id="ev_set"><div id="ev_sw" style="display:flex;flex-direction:column;align-items:center;gap:8px"><h2>⚙ Definições</h2><div id="ev_opts"></div>
@@ -20866,8 +20866,8 @@ function upd(dt){T+=dt;if(!!Hd.hn!==!!hornF){hornF=Hd.hn?1:0;if(hornF)hornStart(
    if(o.cr){const tg2=-o.side*1.35,dd=tg2-o.off;if(Math.abs(dd)<.03){o.off=tg2;o.side=-o.side;o.cr=0;o.done=1;o.wk=0}else{o.off+=Math.sign(dd)*.6*dt;o.wk=1}}}
   if(o.t==='c'){if(dz>0){if(spd>=0)o.ah=1}else if(o.ah&&dz<-300&&o.v>0){o.ah=0;ov++}}
   const hw=o.t==='c'?(KD[o.kd].w/RW+pw)/2*d.mg:.2;
-  if(!o.nh&&o.t==='c'){if(Math.abs(dz)<cHalf(o)*.92&&Math.abs(o.off-x)<hw){const hs=cHalf(o)*.9*kSl(pz+dz/2);if(Math.abs(dz)<hs)carCrash(o,dz,hw,hs)}}else if(!o.nh&&Math.abs(dz)<240&&Math.abs(o.off-x)<hw&&Math.abs(dz)<240*kSl(o.z))hit(.3,x<o.off?-1:1)}
- if(sg.j===1&&sg!==lastJ){lastJ=sg;if(ls(sg.i)==='r'&&spd>mxs*.08){const p=d.pen?100:50;bonus-=p;toast('🚦 Sinal vermelho! −'+p)}else if(spd>0){cr+=2;toast('🚦 Sinal respeitado +2 💰',1500);beep(880,.06)}}else if(!sg.j)lastJ=null;
+  if(!o.nh&&o.t==='c'){const hwc=hw*.88;/* BENGU: caixa de colisão mais justa — só bate quando há sobreposição visível */if(Math.abs(dz)<cHalf(o)*.84&&Math.abs(o.off-x)<hwc){const hs=cHalf(o)*.8*kSl(pz+dz/2);if(Math.abs(dz)<hs)carCrash(o,dz,hwc,hs)}}else if(!o.nh&&Math.abs(dz)<240&&Math.abs(o.off-x)<hw&&Math.abs(dz)<240*kSl(o.z))hit(.3,x<o.off?-1:1)}
+ if(sg.j===1&&sg!==lastJ){lastJ=sg;if(ls(sg.i)==='r'&&spd>mxs*.08){const p=d.pen?100:50,lost=Math.min(cr,5+Math.floor(Math.random()*6));bonus-=p;cr-=lost;toast('🚦 Sinal vermelho! −'+p+' pts'+(lost?' · −'+lost+' 💰':''))}else if(spd>0){const gc=30+Math.floor(Math.random()*21);cr+=gc;toast('🚦 Sinal respeitado +'+gc+' 💰',1500);beep(880,.06)}}else if(!sg.j)lastJ=null;
  const gi=Math.floor((pos+PZ)/SEG);if(gi<lastGi)lastGi=gi-1;for(let k=lastGi+1;k<=gi;k++){const s2=segs[k%N];for(const sp of s2.spr)if(sp.t==='s')curLim=sp.lim}lastGi=gi;
  const kmh=spd/50;if(d.pen&&kmh>curLim*1.15+8){ovT+=dt;if(ovT>4){ovT=0;bonus-=10;toast('📸 Excesso de velocidade −10')}}else ovT=Math.max(0,ovT-dt*2);if(kmh>3&&kmh<=curLim*1.1+2){lt+=dt;if(lt>10){lt=0;cr++;toast('✅ Limite de velocidade respeitado +1 💰',1500);beep(740,.05)}}else if(kmh>curLim*1.15+8)lt=0;
  if(sg.city!==lastCity)cT=sg.city?5:0;if(cT>0)cT-=dt;cEnter.style.display=(st==='play'&&sg.city&&cT>0)?'block':'none';if(sg.city!==lastCity){lastCity=sg.city;if(sg.city)toast('🏙 '+sg.city,2400)}if(!!sg.m!==lastMud){lastMud=!!sg.m;toast(lastMud?'🌲 Terra batida — vai devagar':'🛣 Estrada asfaltada',2600)}dirtUpd(dt,st==='play'&&!!sg.m,Math.abs(spd)/Math.max(1,V[S.veh].max));const l=lv();if(l>lastLv){lastLv=l;toast('⬆ Nível '+l,1200)}
@@ -20889,7 +20889,7 @@ function engine(r,v,gas,off,mud,dt){const t=ac.currentTime,tk=(v.k==='truck'||v.
  fl.frequency.setTargetAtTime(220+rpm*1100+(gas?450:0),t,.06);gn.gain.setTargetAtTime(S.snd==='1'?(.05+rpm*.04+(gas?.03:0))*mul:0,t,.05);
  ng.gain.setTargetAtTime(S.snd==='1'?r*.08+(off?.07:0)+(mud?.05:0):0,t,.1);nfl.frequency.setTargetAtTime(500+r*2200,t,.1)}
 function placeThings(){coins.length=0;stns.length=0;const bus=V[S.veh].k==='bus';
- if(!bus)for(let i=30;i<N-30;i+=17+(i*7)%13){const q=segs[i];if(q.j||q.m)continue;coins.push({z:i*SEG+SEG/2,off:((i*5)%3-1)*.5,v:2,g:0})}
+ /* BENGU: moedas retiradas da via; os créditos vêm do respeito pelos sinais de trânsito */
  for(let i=300;i<N-60;i+=450){let k=-1;const fl=(q,h)=>{for(let d=-h;d<=h;d++){const s=segs[q+d];if(!s||s.j||s.m||Math.abs((s.y-s.y1)/SEG)>.05)return false}return true};
   for(const h of [BAYTI+BAYFL,8]){for(let q=i;q<i+100&&q<N-60&&k<0;q++)if(fl(q,h))k=q;if(k>=0)break}
   if(k<0){k=i;while(k<i+40&&(segs[k].j||segs[k].m||Math.abs((segs[k].y-segs[k].y1)/SEG)>.05))k++}
@@ -20998,6 +20998,8 @@ $('#ev_cam').onclick=()=>{let i=CAMS.findIndex(c=>c[0]===S.cam);i=(i+1)%CAMS.len
 function cityMode(back,nm){
 if(root.querySelector('#ev_cty'))return;
 const BS=260,RW2=84,NB=14,SZ=NB*BS+RW2,LN=RW2/4,rc=k=>k*BS+RW2/2,v0=V[S.veh],tk=(v0.k==='truck'||v0.k==='trailer'||v0.k==='bus'),CL=tk?22:16,CLN=tk?66:44,CWD=tk?26:22,DIR=[[1,0],[0,1],[-1,0],[0,-1]];
+/* BENGU: colisão por retângulos orientados (SAT): só bate quando os carros se tocam de facto */
+function obbHit(ax,ay,aa,al,aw,bx,by,ba,bl,bw){const ca=Math.cos(aa),sa=Math.sin(aa),cb=Math.cos(ba),sb=Math.sin(ba),dx=ax-bx,dy=ay-by;let best=1e9,nx=0,ny=0;for(const [ux,uy] of [[ca,sa],[-sa,ca],[cb,sb],[-sb,cb]]){const ra=Math.abs(ux*ca+uy*sa)*al/2+Math.abs(-ux*sa+uy*ca)*aw/2,rb=Math.abs(ux*cb+uy*sb)*bl/2+Math.abs(-ux*sb+uy*cb)*bw/2,s=dx*ux+dy*uy,ov=ra+rb-Math.abs(s);if(ov<=0)return null;if(ov<best){best=ov;nx=s<0?-ux:ux;ny=s<0?-uy:uy}}return[nx,ny,best]}
 const ov=document.createElement('div');ov.id='ev_cty';ov.style.cssText='position:absolute;left:0;top:0;right:0;bottom:0;z-index:999;background:#2f4a34;touch-action:none;user-select:none';
 const cv=document.createElement('canvas');cv.style.cssText='width:100%;height:100%;display:block';ov.append(cv);
 const g=cv.getContext('2d'),I={l:0,r:0,gas:0,br:0},dpr=Math.min(devicePixelRatio||1,1.5);let W2=0,H2=0,opn=true,raf2=0,lt=performance.now(),mt2=0,mtx='';
@@ -21043,7 +21045,7 @@ function step(dt){
  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){if(i<0||j<0||i>=NB||j>=NB)continue;for(const r of blk(i,j).r){const qx=cl(P.x,r.x,r.x+r.w),qy=cl(P.y,r.y,r.y+r.h),dx=P.x-qx,dy=P.y-qy,d2=dx*dx+dy*dy;if(d2<CL*CL){const d=Math.sqrt(d2)||.01;P.x=qx+dx/d*CL;P.y=qy+dy/d*CL;if(Math.abs(P.v)>60)msg('💥 Batida!');P.v*=.4}}}
  for(const c of N2){let nt=c.t+c.v*dt;const tl=1-78/BS;if(c.t<=tl+.001&&nt>tl){const D=DIR[c.d];if(ph(c.i+D[0],c.j+D[1],c.d&1)[0]!=='g')nt=tl}
   if(nt>c.t)for(const o of N2)if(o!==c&&o.i===c.i&&o.j===c.j&&o.d===c.d&&o.t>c.t&&o.t-c.t<.16){nt=c.t;break}
-  c.t=nt;if(c.t>=1){c.i+=DIR[c.d][0];c.j+=DIR[c.d][1];nxt(c)}npos(c);const dx=P.x-c.x,dy=P.y-c.y,d=Math.hypot(dx,dy),m=CL+17;if(d<m){const u=d||.01;P.x+=dx/u*(m-d);P.y+=dy/u*(m-d);if(Math.abs(P.v)>50)msg('💥 Batida com outro carro!');P.v*=.5}}
+  c.t=nt;if(c.t>=1){c.i+=DIR[c.d][0];c.j+=DIR[c.d][1];nxt(c)}npos(c);if(Math.abs(P.x-c.x)<90&&Math.abs(P.y-c.y)<90){const k=obbHit(P.x,P.y,P.a,CLN*.92,CWD*.9,c.x,c.y,c.a,38,18);if(k){P.x+=k[0]*k[2];P.y+=k[1]*k[2];if(Math.abs(P.v)>50)msg('💥 Batida com outro carro!');P.v*=.5}}}
 TT+=dt;
  for(const q of PD){if(!q.m)pnx(q);const A=pp(q.n),B=pp(q.m),len=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
   if(q.p===0&&q.x2){const r=ph(q.n.i,q.n.j,q.x2===1?1:0);if(r[0]!=='r'||r[1]<3.5){q.x=A[0];q.y=A[1];continue}}

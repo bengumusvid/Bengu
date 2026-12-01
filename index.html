@@ -1567,7 +1567,7 @@ function openArticle(it){var b=sheet(BG_L("📰 News","📰 Notícias")),ti=Stri
  else b.append(h("p",{style:"opacity:.75;line-height:1.5"},BG_L("This source only shares the headline. Tap “Read full article” to see the full story.","Esta fonte só partilha o título. Toque em “Ler artigo completo” para ver a notícia completa.")));
  var bar=h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"}),bt=function(t,fn,col){var x=h("button",{style:"padding:10px 16px;border:0;border-radius:10px;font-weight:800;background:"+(col||"#eef0f6")+";color:"+(col?"#fff":"#12183A")},t);x.addEventListener("click",fn);return x};
  bar.append(bt(BG_L("🌐 Read full article","🌐 Ler artigo completo"),function(){window.open(it.link,"_blank","noopener")},"#1E88E5"),bt(BG_L("📤 Share","📤 Partilhar"),function(){shareNews(head,"",it.link)}));b.append(bar)}
-function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise(function(ok,no){var s2=document.createElement("script");s2.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s2.onload=function(){try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";ok(window.pdfjsLib)}catch(e){no(e)}};s2.onerror=no;document.head.append(s2)})}
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise(function(ok,no){var s2=document.createElement("script");s2.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s2.onload=function(){try{var WK="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";fetch(WK).then(function(r){return r.blob()}).then(function(b){window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(b);ok(window.pdfjsLib)}).catch(function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=WK;ok(window.pdfjsLib)})}catch(e){no(e)}};s2.onerror=no;document.head.append(s2)})}
 function openPdf(n){bgCountView("journal",n);var b=sheet("📰 "+n.title);b.parentNode.style.background="#e9e6dc";
  var info=h("p",{style:"font-size:13px;opacity:.7;margin:8px 0"},BG_L("Opening newspaper…","A abrir o jornal…")),
   pos=h("div",{style:"font-size:14px;font-weight:700"},""),
@@ -1578,7 +1578,7 @@ function openPdf(n){bgCountView("journal",n);var b=sheet("📰 "+n.title);b.pare
   dl=h("a",{href:n.pdf_url,style:"display:inline-block;margin:6px 0 10px;font-weight:700;color:#1E88E5"},BG_L("⬇ Download PDF","⬇ Descarregar PDF"));
  var dlc=h("span",{style:"font-size:12px;opacity:.7;margin-left:8px"},n.downloads!=null?"⬇ "+n.downloads:"");dl.addEventListener("click",function(ev){ev.preventDefault();window.bgDocView&&window.bgDocView.download(n.pdf_url,(n.title||"jornal")+".pdf");bgCountDl("journal",n);if(n.downloads!=null){n.downloads++;dlc.textContent="⬇ "+n.downloads}});b.append(info,bar,pages,thumbs,dl,dlc,jAd());
  share.addEventListener("click",function(){var u=n.pdf_url;if(navigator.share){navigator.share({title:n.title,url:u}).catch(function(){})}else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){alert(BG_L("Link copied.","Ligação copiada."))}).catch(function(){})}else{prompt(BG_L("Copy the link:","Copie a ligação:"),u)}});
- loadPdfJs().then(function(L){return L.getDocument({url:n.pdf_url}).promise}).then(function(pdf){
+ loadPdfJs().then(function(L){return fetch(n.pdf_url).then(function(r){if(!r.ok)throw new Error("http");return r.arrayBuffer()}).then(function(buf){return L.getDocument({data:buf}).promise},function(){return L.getDocument({url:n.pdf_url}).promise})}).then(function(pdf){
   var N=pdf.numPages,cur=0,W=Math.min(pages.clientWidth||b.clientWidth||360,900),dpr=Math.min(2,window.devicePixelRatio||1),tiles=[];
   info.style.display="none";
   function show(i){pages.scrollTo({left:i*pages.clientWidth,behavior:"smooth"})}
@@ -1927,7 +1927,7 @@ function gen(keep){keep=keep===true;if(!arts.some(function(a){return a.title.tri
  pv.append(E("b",{textContent:cvs.length+" página(s) · pré-visualização"}),btn("⬇ Descarregar PDF",function(){var u=URL.createObjectURL(pdfBlob()),a=E("a",{href:u,download:(S.name+"-"+S.date).replace(/[^\w-]+/g,"_")+".pdf"});document.body.append(a);a.click();a.remove()},"#1E88E5"),tt,fee?fee.box:"",E("label",{style:"display:block;font-size:13px;margin:6px 0"},[rc," Declaro que sou o autor ou que tenho autorização para publicar este jornal."]));
  var pb=btn("📰 Publicar no Bengu",function(){if(!rc.checked){alert("Tem de declarar que é o autor ou que tem autorização.");return}if(fee&&!fee.ok())return;var bl=pdfBlob();if(bl.size>15*1048576){alert("O PDF tem mais de 15 MB. Use menos imagens.");return}
   var pth=me+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+".pdf";pb.disabled=true;pb.textContent="A enviar…";
-  fetch(U+"/storage/v1/object/journals/"+pth,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":"application/pdf"},body:bl}).then(function(r){if(!r.ok)throw new Error("Não foi possível enviar o PDF.");return BG_R2+"/journals/"+pth})
+  fetch(U+"/storage/v1/object/journals/"+pth,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":"application/pdf"},body:bl}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error("Não foi possível enviar o PDF: "+String(t||"").slice(0,200))});return BG_R2+"/journals/"+pth})
   .then(function(url){return api("bengu_journals","POST",jBody({author_id:me,title:(tt.value.trim()||nm).slice(0,120),pdf_url:url},sec,fee))}).then(function(r){jDone(b,done,sec,r)}).catch(function(e){alert((e&&e.message)||"Erro ao publicar.");pb.disabled=false;pb.textContent="📰 Publicar no Bengu"})},"#43A047");pb.style.cssText+=";width:100%;padding:12px;font-size:16px;margin-top:8px";pv.append(pb);
  PVI=[];pv.append(E("p",{style:"font-size:12px;opacity:.8;margin:6px 0",textContent:BG_L("💡 Press and hold a photo (or drag it with the mouse) and drop it on the paragraph you prefer; the orange bar shows where it will go. Drop it on the 🗑 to delete it.","💡 Mantenha premida uma foto (ou arraste-a com o rato) e largue-a no parágrafo que preferir; a barra laranja mostra onde vai ficar. Largue-a no 🗑 para a eliminar.")}));cvs.forEach(function(c,pi){var d=E("div",{style:"margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,.3);background:#fff;position:relative"});c.style.cssText="width:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none";d.append(c);pv.append(d);pvDrag(PP,pi,c,d)});if(keep&&sp0)sp0.scrollTop=st0},keep?0:30)}
 /* ---------- desfazer / refazer (instantâneos do rascunho, com pausa de 500 ms) ---------- */
@@ -1982,7 +1982,7 @@ function addJournal(done,sec){var fee=jFee(sec),me=uid();if(!me){alert(BG_L("Log
   if(f.type!=="application/pdf"&&!/\.pdf$/i.test(f.name)){alert(BG_L("The file must be a PDF.","O ficheiro tem de ser PDF."));return}
   if(f.size>15*1048576){alert(BG_L("The PDF is larger than 15 MB.","O PDF tem mais de 15 MB."));return}if(!rc.checked){alert(BG_L("You must declare that you are the author or have permission.","Tem de declarar que é o autor ou que tem autorização."));return}
   if(fee&&!fee.ok())return;var pth=me+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+".pdf";go.disabled=true;go.textContent="A enviar…";
-  fetch(U+"/storage/v1/object/journals/"+pth,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":"application/pdf"},body:f}).then(function(r){if(!r.ok)throw new Error(BG_L("Could not upload the PDF (max. 15 MB). Please try again later.","Não foi possível enviar o PDF (máx. 15 MB). Tente novamente mais tarde."));return BG_R2+"/journals/"+pth})
+  fetch(U+"/storage/v1/object/journals/"+pth,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":"application/pdf"},body:f}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(BG_L("Could not upload the PDF (max. 15 MB): ","Não foi possível enviar o PDF (máx. 15 MB): ")+String(t||"").slice(0,200))});return BG_R2+"/journals/"+pth})
   .then(function(url){return api("bengu_journals","POST",jBody({author_id:me,title:t.slice(0,120),pdf_url:url},sec,fee))}).then(function(r){jDone(b,done,sec,r)})
   .catch(function(e){alert((e&&e.message)||BG_L("Publishing error.","Erro ao publicar."));go.disabled=false;go.textContent=BG_L("Publish newspaper","Publicar jornal")})});
  b.append(h("p",{style:"margin:10px 0 4px;font-size:13px;opacity:.75"},BG_L("Only publish newspapers you own or have permission for. Copied newspapers are removed.","Publique apenas jornais que são seus ou para os quais tem autorização. Jornais copiados são removidos.")),ti,fw,rl,go);if(!/^(mundo|africa|mocambique)$/.test(sec))b.prepend(edBtn(b,done,sec));if(fee)b.prepend(fee.box)}
@@ -2075,7 +2075,7 @@ window.bengu_news_open=function(){var b=sheet(BG_L("📰 News","📰 Notícias")
  var JPV={};
 function jPrev(cd,n){var w=h("div",{style:"background:#fff;border:1px solid #e3e0d6;border-radius:8px;overflow:hidden;margin:8px 0;min-height:140px;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555"},BG_L("📄 Loading page 1…","📄 A carregar a página 1…")),done=false;
  w.addEventListener("click",function(){openPdf(n)});cd.append(w);
- function go(){if(done)return;done=true;loadPdfJs().then(function(L){return L.getDocument({url:n.pdf_url}).promise}).then(function(pdf){return pdf.getPage(1).then(function(pg){var v0=pg.getViewport({scale:1}),W=Math.min(w.clientWidth||320,640),dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:(W/v0.width)*dpr}),cv=document.createElement("canvas");
+ function go(){if(done)return;done=true;loadPdfJs().then(function(L){return fetch(n.pdf_url).then(function(r){if(!r.ok)throw new Error("http");return r.arrayBuffer()}).then(function(buf){return L.getDocument({data:buf}).promise},function(){return L.getDocument({url:n.pdf_url}).promise})}).then(function(pdf){return pdf.getPage(1).then(function(pg){var v0=pg.getViewport({scale:1}),W=Math.min(w.clientWidth||320,640),dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:(W/v0.width)*dpr}),cv=document.createElement("canvas");
    cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.cssText="width:100%;display:block;max-height:420px;object-fit:cover;object-position:top";w.replaceChildren(cv);w.style.display="block";w.style.minHeight="0";
    return pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise.then(function(){w.append(h("div",{style:"position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px"},BG_L("📄 Page 1 of ","📄 Página 1 de ")+pdf.numPages+BG_L(" · tap to read"," · toque para ler")))})})}).catch(function(){w.textContent=BG_L("📄 Preview unavailable · tap to read","📄 Pré-visualização indisponível · toque para ler")})}
  if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();go()}},{rootMargin:"300px 0px"});io.observe(w)}else go()}
@@ -4405,7 +4405,7 @@ load(true);setInterval(function(){load(false)},TTL);
 function L(en,pt){return window.BG_L?window.BG_L(en,pt):pt}
 function mk(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;if(t==="button")e.type="button";return e}
 function ext(name,url){var m=/\.([a-z0-9]{2,5})(?:[?#]|$)/i.exec(String(name||""))||/\.([a-z0-9]{2,5})(?:[?#]|$)/i.exec(String(url||""));return m?m[1].toLowerCase():""}
-function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise(function(ok,no){var s2=document.createElement("script");s2.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s2.onload=function(){try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";ok(window.pdfjsLib)}catch(e){no(e)}};s2.onerror=no;document.head.append(s2)})}
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise(function(ok,no){var s2=document.createElement("script");s2.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s2.onload=function(){try{var WK="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";fetch(WK).then(function(r){return r.blob()}).then(function(b){window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(b);ok(window.pdfjsLib)}).catch(function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=WK;ok(window.pdfjsLib)})}catch(e){no(e)}};s2.onerror=no;document.head.append(s2)})}
 function download(url,name){
  var n=String(name||"ficheiro").replace(/[\\/:*?"<>|]/g,"_").slice(0,100);
  fetch(url).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)})
@@ -9231,6 +9231,7 @@ function J_() {
                       ["following", x("following")],
                       ["users", "Utilizadores"],
                       ["favs", "⭐ Favoritos"],
+                      ["weather", "☀️ Tempo"],
                       ].map(([I, V]) => I === "ia" ? u.jsx("button", {
                         key: "ia",
                         onClick: () => window.bengu_ia_open && window.bengu_ia_open(window.BG_IA_ON ? "ia" : "jogos"),
@@ -9240,6 +9241,12 @@ function J_() {
                       }) : I === "favs" ? u.jsx("button", {
                         key: "favs",
                         onClick: () => window.bgSeries && window.bgSeries.favs && window.bgSeries.favs(),
+                        className: "py-3 font-semibold",
+                        style: { flex: "1 1 auto", padding: "12px 4px", fontSize: "13px", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
+                        children: V,
+                      }) : I === "weather" ? u.jsx("button", {
+                        key: "weather",
+                        onClick: () => window.bgWeather && window.bgWeather(),
                         className: "py-3 font-semibold",
                         style: { flex: "1 1 auto", padding: "12px 4px", fontSize: "13px", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
                         children: V,
@@ -22383,6 +22390,66 @@ function pill(){if(!tok()||!me()){if(pillEl){pillEl.remove();pillEl=null}return}
    var f=r.filter(function(x){return fol[x.host_id]}).length;pillEl.textContent="🔴 Ao vivo · "+r.length+(f?" ("+f+" que segue)":"")})}).catch(function(){})}
 function start(){glob();pill();setInterval(function(){if(document.visibilityState==="visible"){glob();pill()}},25000)}
 if(document.body)setTimeout(start,3000);else document.addEventListener("DOMContentLoaded",function(){setTimeout(start,3000)});
+})();
+</script>
+<script>
+/* BENGU: previsão do tempo para todos. A localização é usada só para pedir o tempo; não é guardada nem enviada ao servidor. */
+(function(){
+  var PRED={lat:-19.8436,lon:34.8389,nome:"Beira (predefinido)"};
+  var WMO={0:"Céu limpo",1:"Quase limpo",2:"Parcialmente nublado",3:"Nublado",45:"Nevoeiro",48:"Nevoeiro gelado",51:"Chuvisco fraco",53:"Chuvisco",55:"Chuvisco forte",61:"Chuva fraca",63:"Chuva",65:"Chuva forte",80:"Aguaceiros fracos",81:"Aguaceiros",82:"Aguaceiros fortes",95:"Trovoada",96:"Trovoada com granizo",99:"Trovoada forte"};
+  var ICO={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌦️",55:"🌧️",61:"🌧️",63:"🌧️",65:"🌧️",80:"🌦️",81:"🌧️",82:"⛈️",95:"⛈️",96:"⛈️",99:"⛈️"};
+  var DIAS=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  function ico(c){return ICO[c]||"🌡️"}
+  function desc(c){return WMO[c]||"—"}
+  function dia(d){var x=new Date(d+"T12:00:00");return DIAS[x.getDay()]+" "+x.getDate()+"/"+(x.getMonth()+1)}
+  function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e}
+  function corpo(){return document.getElementById("bg_wx_body")}
+  function pedir(lat,lon,nome){
+    var url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
+    fetch(url).then(function(r){if(!r.ok)throw new Error("http");return r.json()}).then(function(d){
+      var body=corpo();if(!body)return;body.replaceChildren();
+      var c=d.current||{};
+      var topo=el("div","text-align:center;padding:10px 0");
+      topo.append(el("div","font-size:56px;line-height:1",ico(c.weather_code)));
+      topo.append(el("div","font-size:44px;font-weight:700;color:#FFB020",Math.round(c.temperature_2m)+"°C"));
+      topo.append(el("div","opacity:.85",desc(c.weather_code)));
+      topo.append(el("div","opacity:.7;font-size:13px;margin-top:4px","Vento "+Math.round(c.wind_speed_10m)+" km/h · Humidade "+Math.round(c.relative_humidity_2m)+"%"));
+      topo.append(el("div","opacity:.7;font-size:12px;margin-top:4px","Local: "+nome));
+      body.append(topo);
+      var D=d.daily||{};var lista=el("div","display:flex;flex-direction:column;gap:6px");
+      (D.time||[]).forEach(function(t,i){
+        var linha=el("div","display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#1d2350");
+        linha.append(el("span","width:72px;font-size:13px",dia(t)));
+        linha.append(el("span","font-size:20px",ico(D.weather_code[i])));
+        var p=D.precipitation_probability_max?D.precipitation_probability_max[i]:null;
+        linha.append(el("span","flex:1;font-size:13px;opacity:.85",desc(D.weather_code[i])+(p!=null?" · chuva "+p+"%":"")));
+        linha.append(el("span","font-size:13px;font-weight:600",Math.round(D.temperature_2m_min[i])+"° / "+Math.round(D.temperature_2m_max[i])+"°"));
+        lista.append(linha);
+      });
+      body.append(lista);
+    }).catch(function(){var body=corpo();if(body){body.replaceChildren(el("div","padding:20px;text-align:center;opacity:.8","Não foi possível obter a previsão. Verifique a ligação à internet."))}});
+  }
+  window.bgWeather=function(){
+    var antigo=document.getElementById("bg_wx");if(antigo)antigo.remove();
+    var ov=el("div","position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center");
+    ov.id="bg_wx";
+    var caixa=el("div","width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:#121735;color:#fff;border-radius:22px 22px 0 0;padding:16px 16px 24px");
+    var topo=el("div","display:flex;align-items:center;justify-content:space-between;margin-bottom:6px");
+    topo.append(el("b","font-size:18px","☀️ Previsão do tempo"));
+    var fechar=el("button","border:0;border-radius:12px;background:#FFB020;color:#111;font-size:18px;padding:6px 12px;cursor:pointer","✕");
+    fechar.onclick=function(){ov.remove()};topo.append(fechar);
+    caixa.append(topo);
+    var corpoEl=el("div","");corpoEl.id="bg_wx_body";
+    corpoEl.append(el("div","padding:24px;text-align:center;opacity:.8","A obter previsão…"));
+    caixa.append(corpoEl);
+    ov.append(caixa);
+    ov.onclick=function(e){if(e.target===ov)ov.remove()};
+    document.body.append(ov);
+    function semLocal(){pedir(PRED.lat,PRED.lon,PRED.nome)}
+    if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(function(p){pedir(p.coords.latitude.toFixed(3),p.coords.longitude.toFixed(3),"A sua localização")},semLocal,{timeout:8000,maximumAge:600000,enableHighAccuracy:false});
+    }else semLocal();
+  };
 })();
 </script>
 </body>

@@ -22414,7 +22414,8 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
       topo.append(el("div","font-size:44px;font-weight:700;color:#FFB020",Math.round(c.temperature_2m)+"°C"));
       topo.append(el("div","opacity:.85",desc(c.weather_code)));
       topo.append(el("div","opacity:.7;font-size:13px;margin-top:4px","Vento "+Math.round(c.wind_speed_10m)+" km/h · Humidade "+Math.round(c.relative_humidity_2m)+"%"));
-      topo.append(el("div","opacity:.7;font-size:12px;margin-top:4px","Local: "+nome));
+      var Dd=d.daily||{};if(Dd.temperature_2m_max&&Dd.temperature_2m_min)topo.append(el("div","font-size:15px;font-weight:600;margin-top:6px","Máx. "+Math.round(Dd.temperature_2m_max[0])+"° · Mín. "+Math.round(Dd.temperature_2m_min[0])+"°"));
+      var linhaLocal=el("div","opacity:.7;font-size:12px;margin-top:4px","Local: "+nome);linhaLocal.id="bg_wx_local";topo.append(linhaLocal);
       body.append(topo);
       var D=d.daily||{};var lista=el("div","display:flex;flex-direction:column;gap:6px");
       (D.time||[]).forEach(function(t,i){
@@ -22429,6 +22430,7 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
       body.append(lista);
     }).catch(function(){var body=corpo();if(body){body.replaceChildren(el("div","padding:20px;text-align:center;opacity:.8","Não foi possível obter a previsão. Verifique a ligação à internet."))}});
   }
+  function nomeLugar(lat,lon){return fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+"&longitude="+lon+"&localityLanguage=pt").then(function(r){if(!r.ok)throw new Error("geo");return r.json()}).then(function(j){var p=[j.locality||j.city,j.principalSubdivision,j.countryName].filter(Boolean);return p.length?p.join(", "):null})}
   window.bgWeather=function(){
     var antigo=document.getElementById("bg_wx");if(antigo)antigo.remove();
     var ov=el("div","position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center");
@@ -22447,7 +22449,7 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
     document.body.append(ov);
     function semLocal(){pedir(PRED.lat,PRED.lon,PRED.nome)}
     if(navigator.geolocation){
-      navigator.geolocation.getCurrentPosition(function(p){pedir(p.coords.latitude.toFixed(3),p.coords.longitude.toFixed(3),"A sua localização")},semLocal,{timeout:8000,maximumAge:600000,enableHighAccuracy:false});
+      navigator.geolocation.getCurrentPosition(function(p){var la=p.coords.latitude,lo=p.coords.longitude;nomeLugar(la,lo).catch(function(){return null}).then(function(nm){pedir(la,lo,nm||"A sua localização")})},semLocal,{timeout:8000,maximumAge:600000,enableHighAccuracy:false});
     }else semLocal();
   };
 })();

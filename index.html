@@ -9359,7 +9359,7 @@ function J_() {
                     className: "flex",
                     style: {
                       background: k.card,
-                      borderBottom: `1px solid ${k.line}`,
+                      borderBottom: `1px solid ${k.line}`, overflow: "hidden", width: "100%", maxWidth: "100vw",
                     },
                     role: "tablist",
                     children: [
@@ -9367,7 +9367,7 @@ function J_() {
                       ["following", x("following")],
                       ["users", "Utilizadores"],
                       ["favs", "⭐ Favoritos"],
-                      ["weather", "☀️ Tempo"],
+                      ["weather", "☀️"],
                       ].map(([I, V]) => I === "ia" ? u.jsx("button", {
                         key: "ia",
                         onClick: () => window.bengu_ia_open && window.bengu_ia_open(window.BG_IA_ON ? "ia" : "jogos"),
@@ -9378,14 +9378,14 @@ function J_() {
                         key: "favs",
                         onClick: () => window.bgSeries && window.bgSeries.favs && window.bgSeries.favs(),
                         className: "py-3 font-semibold",
-                        style: { flex: "1 1 auto", padding: "12px 4px", fontSize: "13px", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
+                        style: { flex: "1 1 auto", minWidth: 0, padding: "12px 3px", fontSize: "clamp(11px, 3.4vw, 14px)", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
                         children: V,
                       }) : I === "weather" ? u.jsx("button", {
-                        key: "weather",
+                        key: "weather", "aria-label": "Tempo", title: "Tempo",
                         onClick: () => window.bgWeather && window.bgWeather(),
                         className: "py-3 font-semibold",
-                        style: { flex: "1 1 auto", padding: "12px 4px", fontSize: "13px", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
-                        children: [V, u.jsx("span", { id: "bg_wx_tab", style: { marginLeft: "2px", color: "#FFB020" } })],
+                        style: { flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "6px 10px", fontSize: "clamp(14px, 4vw, 17px)", color: k.mute, borderBottom: "3px solid transparent", whiteSpace: "nowrap" },
+                        children: [V, u.jsx("span", { id: "bg_wx_tab", style: { display: "flex", flexDirection: "column", alignItems: "center", fontSize: "9px", lineHeight: "1.15", fontWeight: 600, color: "#FFB020", marginTop: "1px" } })],
                       }) : I === "bell" ? u.jsx("button", {
                         key: "bell",
                         "aria-label": "Notificações",
@@ -9402,7 +9402,7 @@ function J_() {
                           onClick: () => ve(I),
                           className: "py-3 font-semibold",
                           style: {
-                            flex: "1 1 auto", padding: "12px 4px", fontSize: "13px", whiteSpace: "nowrap",
+                            flex: "1 1 auto", minWidth: 0, padding: "12px 3px", fontSize: "clamp(11px, 3.4vw, 14px)", whiteSpace: "nowrap",
                             color: Y === I ? k.ink : k.mute,
                             borderBottom: `3px solid ${Y === I ? k.saffron : "transparent"}`,
                           },
@@ -22544,7 +22544,7 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
     var url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
     fetch(url).then(function(r){if(!r.ok)throw new Error("http");return r.json()}).then(function(d){
       var body=corpo();if(!body)return;body.replaceChildren();
-      var c=d.current||{};if(c.temperature_2m!=null){window.__bgWxT=Math.round(c.temperature_2m)+"°C";setTab()}
+      var c=d.current||{};var dd0=d.daily||{};if(dd0.temperature_2m_max&&dd0.temperature_2m_min&&dd0.temperature_2m_max[0]!=null&&dd0.temperature_2m_min[0]!=null)window.__bgWxMM=[Math.round(dd0.temperature_2m_max[0]),Math.round(dd0.temperature_2m_min[0])];if(c.temperature_2m!=null){window.__bgWxT=Math.round(c.temperature_2m)+"°C"}setTab();
       var topo=el("div","text-align:center;padding:10px 0");
       topo.append(el("div","font-size:56px;line-height:1",ico(c.weather_code)));
       topo.append(el("div","font-size:44px;font-weight:700;color:#FFB020",Math.round(c.temperature_2m)+"°C"));
@@ -22567,8 +22567,8 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
     }).catch(function(){var body=corpo();if(body){body.replaceChildren(el("div","padding:20px;text-align:center;opacity:.8","Não foi possível obter a previsão. Verifique a ligação à internet."))}});
   }
   function nomeLugar(lat,lon){return fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+"&longitude="+lon+"&localityLanguage=pt").then(function(r){if(!r.ok)throw new Error("geo");return r.json()}).then(function(j){var p=[j.locality||j.city,j.principalSubdivision,j.countryName].filter(Boolean);return p.length?p.join(", "):null})}
-  function setTab(){var t=window.__bgWxT,e=document.getElementById("bg_wx_tab");if(e&&t&&e.textContent!==" "+t)e.textContent=" "+t}
-  function soTemp(la,lo){fetch("https://api.open-meteo.com/v1/forecast?latitude="+la+"&longitude="+lo+"&current=temperature_2m&timezone=auto").then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.current&&d.current.temperature_2m!=null){window.__bgWxT=Math.round(d.current.temperature_2m)+"°C";setTab()}}).catch(function(){})}
+  function setTab(){var m=window.__bgWxMM,e=document.getElementById("bg_wx_tab");if(!e||!m)return;var k=m[0]+"|"+m[1];if(e.getAttribute("data-k")===k)return;e.setAttribute("data-k",k);e.replaceChildren();var a=document.createElement("span"),b=document.createElement("span");a.textContent="Máx "+m[0]+"°";b.textContent="Mín "+m[1]+"°";e.append(a,b)}
+  function soTemp(la,lo){fetch("https://api.open-meteo.com/v1/forecast?latitude="+la+"&longitude="+lo+"&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto").then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.daily&&d.daily.temperature_2m_max&&d.daily.temperature_2m_min&&d.daily.temperature_2m_max[0]!=null&&d.daily.temperature_2m_min[0]!=null){window.__bgWxMM=[Math.round(d.daily.temperature_2m_max[0]),Math.round(d.daily.temperature_2m_min[0])];setTab()}}).catch(function(){})}
   function auto(){try{if(!navigator.geolocation||!navigator.permissions)return;navigator.permissions.query({name:"geolocation"}).then(function(p){if(p.state==="granted")navigator.geolocation.getCurrentPosition(function(x){soTemp(x.coords.latitude,x.coords.longitude)},function(){},{timeout:15000,maximumAge:600000})}).catch(function(){})}catch(e){}}
   try{new MutationObserver(setTab).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
   setTimeout(auto,2500);setInterval(auto,1800000);

@@ -1642,8 +1642,8 @@ function padHdr(c,i,y){var q=S.pad[i],nm=String(q.n||"").trim()||S.name,tt=Strin
  var f1="bold 26px "+F;c.font=f1;var n0=String(i+1),x=M;
  c.fillStyle="#222";c.fillText(n0,x,y+4);x+=c.measureText(n0).width+14;
  c.fillStyle=ac;c.fillText("●",x,y+4);x+=c.measureText("●").width+14;
- c.fillStyle="#222";r=padFit(c,nm,1,26,16,CW-420,F);c.fillText(r[0],x,y+4);c.font="bold "+r[1]+"px "+F;x+=c.measureText(r[0]).width+14;c.font=f1;
- var dt=String(S.date||"");if(dt){c.fillStyle=ac;c.fillText("●",x,y+4);x+=c.measureText("●").width+14;c.fillStyle="#222";c.font="bold 26px "+F;c.fillText(dt,x,y+4)}
+ c.font=f1;var dt=String(S.date||""),dW=dt?c.measureText(dt).width+c.measureText("●").width+42:0;c.font="bold 18px "+F;var tW=c.measureText("PUBLICIDADE").width+30;c.font=f1;var av1=CW-(x-M)-tW-dW-14;if(av1<220&&dt){dt="";dW=0;av1=CW-(x-M)-tW-14}c.fillStyle="#222";r=padFit(c,nm,1,26,16,av1,F);c.fillText(r[0],x,y+4);c.font="bold "+r[1]+"px "+F;x+=c.measureText(r[0]).width+14;c.font=f1;
+ if(dt){c.fillStyle=ac;c.fillText("●",x,y+4);x+=c.measureText("●").width+14;c.fillStyle="#222";c.font="bold 26px "+F;c.fillText(dt,x,y+4)}
  c.fillStyle="#777";c.font="bold 18px "+F;c.textAlign="right";c.fillText("PUBLICIDADE",M+CW,y+8);c.textAlign="left";
  c.fillStyle="#222";c.fillRect(M,y+38,CW,2);
  var by=y+50,bh2=H-50-14;c.fillStyle="#e6e6e6";c.fillRect(M,by,CW,bh2);c.fillStyle=ac;c.fillRect(M,by,10,bh2);
@@ -1837,7 +1837,7 @@ function fullPoster(c,im,bd){bd=bd||0;var r=Math.max(PW/im.width,PH/im.height),l
  c.fillStyle=bg;c.fillRect(-bd,-bd,PW+2*bd,PH+2*bd);c.drawImage(im,(PW-w)/2,(PH-h)/2,w,h)}
 function render(P,sc,vec){var n=P.length;return P.map(function(pg,i){var s=sc||1,cv=vec?null:document.createElement("canvas");if(cv){cv.width=PW*s;cv.height=PH*s}var c=vec?new VecCtx():cv.getContext("2d"),mf=ED_F[S.mf][1],ry;if(!vec&&s!=1)c.setTransform(s,0,0,s,0,0);
  c.fillStyle="#fff";c.fillRect(0,0,PW,PH);c.textBaseline="top";c.fillStyle=S.ac;
- if(pg.full&&padImgs[i]){if(padHd(i)){var bdz=vec?(window.BG_BLEED||0):0,y0z=M+padHd(i)+6;padHdr(c,i,M);posterIn(c,padImgs[i],-bdz,y0z,PW+2*bdz,PH-y0z+bdz);return vec?c.page():cv}fullPoster(c,padImgs[i],vec?(window.BG_BLEED||0):0);return vec?c.page():cv}
+ if(pg.full&&padImgs[i]){var hz=padHd(i),y0z=hz?M+hz+6:M;if(hz)padHdr(c,i,M);posterIn(c,padImgs[i],M,y0z,CW,PH-M-y0z);return vec?c.page():cv}
  if(pg.first){var bx=M,bw=CW,bh=150;
   if(logoImg){var lz=Math.max(.3,Math.min(1,(+S.lgs||100)/100)),lr=Math.min(340*lz/logoImg.width,bh*lz/logoImg.height),lw=logoImg.width*lr,lh=logoImg.height*lr,ly=M+(bh-lh)*Math.max(0,Math.min(100,S.lgy==null?50:+S.lgy))/100;if(S.lgp=="r"){c.drawImage(logoImg,M+CW-lw,ly,lw,lh);bw=CW-lw-20}else{c.drawImage(logoImg,M,ly,lw,lh);bx=M+lw+20;bw=CW-(bx-M)}}
   var hp=(S.hdc!="m"&&logoImg)?logoPal(logoImg):null,gr=c.createLinearGradient(bx,0,bx+bw,0);var hc=hp&&hp.all?hp.all:[hp?hp.c1:S.ac,hp?hp.c2:"#12183A"];if(vec){var NS=48,sw=bw/NS;for(var si=0;si<NS;si++){c.fillStyle=bgMix(hc,si/(NS-1));c.fillRect(bx+si*sw,M,sw+0.6,bh)}}else{hc.forEach(function(q,qi){gr.addColorStop(hc.length>1?qi/(hc.length-1):0,q)});c.fillStyle=gr;c.fillRect(bx,M,bw,bh)}
@@ -2332,15 +2332,31 @@ function names(ids){ids=ids.filter(function(v,i,a){return v&&a.indexOf(v)===i});
  return api("profiles?select=id,name&id=in.("+ids.join(",")+")").then(function(r){var m={};r.forEach(function(x){m[x.id]=x.name});return m}).catch(function(){return{}})}
 
 /* ficheiros de qualquer tipo (vídeo, música, documento) */
-var MAXMB=50;
+var MAXMB=500;
 function human(n){return n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
-function uploadAny(file,kind,sig){var me=uid();if(!me)return Promise.reject(new Error("Inicie sessão."));
+/* BENGU: envio com percentagem, 3 novas tentativas se a ligação falhar e motivo real do erro */
+function msgSt(s,m){m=String(m||"");if(s===413||/exceed|too large|payload|maximum allowed|size/i.test(m))return"O vídeo é demasiado grande para o servidor (limite do servidor abaixo de "+MAXMB+" MB).";if(s===401||s===403||/jwt|expired|unauthor|row-level|polic/i.test(m))return"A sua sessão expirou ou não tem permissão. Saia da conta, entre de novo e tente outra vez.";if(/mime|type/i.test(m))return"O servidor não aceita este tipo de vídeo.";if(s===429)return"Muitos envios seguidos. Aguarde um minuto e tente de novo.";if(s>=500)return"O servidor não respondeu (erro "+s+"). Tente novamente daqui a pouco.";return"O servidor recusou o ficheiro (erro "+s+(m?": "+m.slice(0,80):"")+")."}
+function xhrSend(url,hd,file,sig,onp){var tent=0,mm=String(url).match(/\/storage\/v1\/object\/([^\/?#]+)\/([^?#]+)/),BKT=mm&&mm[1],PTH=mm&&decodeURIComponent(mm[2]),auth=hd.Authorization;
+ function netErr(){var er=new Error("Sem ligação à internet ou ligação instável. Verifique os dados móveis e tente de novo.");er.net=1;return er}
+ function sgn(){if(sig&&sig.aborted)return Promise.reject(new Error("cancel"));
+  return fetch(U+"/functions/v1/r2-sign",{method:"POST",headers:{"Content-Type":"application/json",apikey:K,Authorization:auth},body:JSON.stringify({action:"put",bucket:BKT,path:PTH,size:file.size}),signal:sig}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok||!j.url){var er=new Error(msgSt(r.status,j.error||j.message||""));er.st=r.status;throw er}return j})},function(e){if(sig&&sig.aborted)throw new Error("cancel");throw netErr()})}
+ function once(){return sgn().then(function(j){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open("PUT",j.url,true);x.setRequestHeader("Cache-Control","public, max-age=31536000");if(hd["Content-Type"])x.setRequestHeader("Content-Type",hd["Content-Type"]);
+  if(x.upload&&onp)x.upload.onprogress=function(e){if(e.lengthComputable)onp(Math.min(99,Math.round(e.loaded*100/e.total)))};
+  function ab(){try{x.abort()}catch(e){}}
+  function done(){if(sig)sig.removeEventListener("abort",ab)}
+  if(sig)sig.addEventListener("abort",ab);
+  x.onload=function(){done();if(x.status>=200&&x.status<300)return res();var er=new Error(x.status>=500?"O armazenamento (Cloudflare) não respondeu (erro "+x.status+"). Tente novamente daqui a pouco.":"O armazenamento (Cloudflare) recusou o ficheiro (erro "+x.status+").");er.st=x.status;rej(er)};
+  x.onerror=x.ontimeout=function(){done();rej(netErr())};
+  x.onabort=function(){done();rej(new Error("cancel"))};
+  x.send(file)})})}
+ function go(){return once().catch(function(e){if(sig&&sig.aborted)throw e;if((e.net||e.st>=500||e.st===429)&&tent<3){tent++;if(onp)onp(-tent);return new Promise(function(r){setTimeout(r,1500*tent)}).then(go)}throw e})}
+ return go()}
+function pcTxt(pc){return pc<0?"Ligação instável — nova tentativa "+(-pc)+"/3…":pc+"%"}
+function uploadAny(file,kind,sig,onp){var me=uid();if(!me)return Promise.reject(new Error("Inicie sessão."));
  if(kind==="image")return upload(file,"post",sig).then(function(u){return{kind:"image",url:u,name:file.name,size:human(file.size)}});
  if(file.size>MAXMB*1048576)return Promise.reject(new Error("«"+file.name+"» passa de "+MAXMB+" MB."));
  var ext=(String(file.name).split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,6)||"bin",p=me+"/"+kind+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)+"."+ext;
- return fetch(U+"/storage/v1/object/"+BK+"/"+p,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":file.type||"application/octet-stream"},body:file,signal:sig}).then(function(r){
-  if(!r.ok)throw new Error("Não foi possível enviar «"+file.name+"» (máximo "+MAXMB+" MB). Tente novamente mais tarde.");
-  return{kind:kind,url:BG_R2+"/"+BK+"/"+p,name:file.name,size:human(file.size)}})}
+ return xhrSend(U+"/storage/v1/object/"+BK+"/"+p,{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":file.type||(kind==="video"?"video/mp4":"application/octet-stream")},file,sig,onp).then(function(){return{kind:kind,url:BG_R2+"/"+BK+"/"+p,name:file.name,size:human(file.size)}})}
 var KI={image:"🖼",video:"🎬",audio:"🎵",doc:"📄"};
 /* botão + : texto, foto, vídeo, música, documento */
 function composer(table,idField,id,ph,onDone){var c=card(),ta=area(ph,"",3),chips=el("div","display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"),files=[],
@@ -2360,7 +2376,7 @@ function composer(table,idField,id,ph,onDone){var c=card(),ta=area(ph,"",3),chip
  function pub(){var t=ta.value.trim();if(!t&&!files.length)return toast("Escreva algo ou toque em + para juntar ficheiros.");
   var ctl=new AbortController(),n=0,out=[];pb.disabled=true;pb.textContent="A enviar…";cx.style.display="inline-block";
   cx.onclick=function(){ctl.abort();cx.style.display="none"};
-  (function next(){if(n>=files.length)return Promise.resolve();pb.textContent="A enviar "+(n+1)+"/"+files.length+"…";var f=files[n];return uploadAny(f.file,f.kind,ctl.signal).then(function(m){out.push(m);n++;return next()})})().then(function(){
+  (function next(){if(n>=files.length)return Promise.resolve();pb.textContent="A enviar "+(n+1)+"/"+files.length+"…";var f=files[n];return uploadAny(f.file,f.kind,ctl.signal,function(pc){pb.textContent="A enviar "+(n+1)+"/"+files.length+" · "+pcTxt(pc)}).then(function(m){out.push(m);n++;return next()})})().then(function(){
    cx.style.display="none";pb.textContent="A publicar…";var o={author_id:uid(),body:t.slice(0,3000)||null,media:out};o[idField]=id;return api(table,"POST",o)
   }).then(function(){onDone()}).catch(function(e){cx.style.display="none";pb.disabled=false;pb.textContent="Publicar";if(ctl.signal.aborted){toast("Publicação cancelada.");return}fail(e)})}
  row.append(plus,menu,el("span","font-size:13px;color:"+C.mute+";flex:1","Texto, fotos, vídeos, músicas e documentos"),cx,pb);
@@ -2383,7 +2399,7 @@ function postCard(x,name,photo,canDel,table,again,reel){var c=card(),h=el("div",
 function reelForm(id,again){var c=card(),vf=null,pv=el("video","width:100%;max-height:50vh;border-radius:10px;background:#000;display:none;margin:6px 0"),cap=area("Legenda do reel (opcional)","",2),sw=window.bgSeries.panel(),
  inpf=el("input","display:none");inpf.type="file";inpf.accept="video/*";
  var pickb=btn("🎬 Escolher ou gravar vídeo",function(){inpf.click()},"soft"),pb=btn("Publicar reel",function(){if(!vf)return toast("Escolha o vídeo do reel.");var swE=sw.validate();if(swE)return toast(swE);pb.disabled=true;pb.textContent="A enviar o reel…";var ctl2=new AbortController();rcx.style.display="inline-block";rcx.onclick=function(){ctl2.abort()};
-  uploadAny(vf,"video",ctl2.signal).then(function(m){rcx.style.display="none";pb.textContent="A publicar…";return api("bengu_page_posts","POST",{page_id:id,author_id:uid(),body:serBody(),media:[m],is_reel:true})}).then(function(){serSave();again()}).catch(function(e){rcx.style.display="none";pb.disabled=false;pb.textContent="Publicar reel";if(ctl2.signal.aborted){toast("Publicação cancelada.");return}fail(e)})}),rcx=el("button","display:none;border:0;border-radius:12px;padding:9px 12px;font:600 13px system-ui,sans-serif;background:#3a4170;color:#fff;cursor:pointer;margin:6px 0","✖ Cancelar publicação");
+  uploadAny(vf,"video",ctl2.signal,function(pc){pb.textContent="A enviar · "+pcTxt(pc)}).then(function(m){rcx.style.display="none";pb.textContent="A publicar…";return api("bengu_page_posts","POST",{page_id:id,author_id:uid(),body:serBody(),media:[m],is_reel:true})}).then(function(){serSave();again()}).catch(function(e){rcx.style.display="none";pb.disabled=false;pb.textContent="Publicar reel";if(ctl2.signal.aborted){toast("Publicação cancelada.");return}fail(e)})}),rcx=el("button","display:none;border:0;border-radius:12px;padding:9px 12px;font:600 13px system-ui,sans-serif;background:#3a4170;color:#fff;cursor:pointer;margin:6px 0","✖ Cancelar publicação");
  inpf.onchange=function(){var f=inpf.files&&inpf.files[0];if(!f)return;if(f.size>MAXMB*1048576)return toast("O vídeo passa de "+MAXMB+" MB.");
   var u=URL.createObjectURL(f),t=document.createElement("video");t.preload="metadata";t.onloadedmetadata=function(){if(t.duration>180){toast("O reel pode ter no máximo 3 minutos.");URL.revokeObjectURL(u);return}vf=f;pv.src=u;pv.controls=true;pv.playsInline=true;pv.style.display="block"};t.onerror=function(){vf=f;pv.src=u;pv.controls=true;pv.style.display="block"};t.src=u};
  function serBody(){return window.bgSeries.compose(sw.get(),cap.value.trim()).slice(0,300)||null}

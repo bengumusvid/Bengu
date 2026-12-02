@@ -8201,7 +8201,7 @@ function J_() {
           q(
             un.error
               ? []
-              : un.data.map((Oe) => ({
+              : un.data.filter((Oe) => Date.now() - new Date(Oe.created_at).getTime() < (Oe.duration_hours || 24) * 36e5).map((Oe) => ({
                   id: Oe.id,
                   userId: Oe.user_id,
                   kind: Oe.kind,
@@ -8834,7 +8834,7 @@ function J_() {
               const Z = await Mo(F_, `status-${F_.name}`, Di),
                 { error: le } = await me
                   .from("statuses")
-                  .insert({ user_id: h.id, kind: K_, url: Z });
+                  .insert({ user_id: h.id, kind: K_, url: Z, ...((window.__bgBadge && window.__bgBadge[h.id] === "v" && (window.__bgStDur || 24) > 24) ? { duration_hours: window.__bgStDur } : {}) });
               if (le) throw le;
             }
             (_e(x("statusPosted")), fr());
@@ -10405,6 +10405,15 @@ function Q_({ onSave: e }) {
 const BGHEX = "polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)";
 const BGSTC = ["#12183A", "#d62828", "#2fbf71", "#f5b400", "#6a1b9a", "#1e88e5", "#ff7a00"];
 function bgStText(url) { try { const o = JSON.parse(String(url).slice(5)); return { t: String(o.t || ""), bg: o.bg || BGSTC[0] }; } catch (e) { return { t: "", bg: BGSTC[0] }; } }
+/* BENGU: duração do estado — 24 h para todos; 48 h, 72 h ou 7 dias só para contas com selo de verificação */
+function bgStDurUi(e, val, set, k) {
+  const ok = e && window.__bgBadge && window.__bgBadge[e.id] === "v";
+  if (!ok) return u.jsx("div", { className: "text-xs mb-3", style: { color: k.mute }, children: "O estado desaparece após 24 horas. Contas com selo de verificação podem escolher mais tempo." });
+  return u.jsxs("div", { className: "mb-3", children: [
+    u.jsx("div", { className: "text-xs mb-1", style: { color: k.mute }, children: "✅ Duração do estado (conta com selo)" }),
+    u.jsx("div", { className: "flex gap-2 flex-wrap", children: [24, 48, 72, 168].map((hh) => u.jsx("button", { key: hh, onClick: () => { set(hh); window.__bgStDur = hh; }, style: { padding: "6px 12px", borderRadius: 999, fontSize: 13, fontWeight: 700, background: val === hh ? k.saffron : "transparent", color: val === hh ? k.onAccent : k.ink, border: "1px solid " + k.line }, children: hh < 168 ? hh + " h" : "7 dias" })) }),
+  ] });
+}
 function X_({
   me: e,
   users: t,
@@ -10421,6 +10430,7 @@ function X_({
     w = B.useRef(null),
     f = B.useRef(null),
     [tx, stx] = B.useState(null),
+    [bgDur, setBgDur] = B.useState(24),
     pendR = B.useRef([]),
     lqR = B.useRef([]),
     v = {};
@@ -10434,7 +10444,7 @@ function X_({
     postText = async () => {
       const t_ = tx.t.trim();
       if (!t_) return;
-      const { error: er } = await me.from("statuses").insert({ user_id: e.id, kind: "text", url: "text:" + JSON.stringify({ t: t_, bg: tx.bg }) });
+      const { error: er } = await me.from("statuses").insert({ user_id: e.id, kind: "text", url: "text:" + JSON.stringify({ t: t_, bg: tx.bg }), ...((window.__bgBadge && window.__bgBadge[e.id] === "v" && bgDur > 24) ? { duration_hours: bgDur } : {}) });
       if (er) return s(Ze(er));
       (stx(null), s(x("statusPosted")), i());
     },
@@ -10590,6 +10600,7 @@ function X_({
         u.jsx("textarea", { value: tx.t, maxLength: bgLim("stt"), autoFocus: !0, placeholder: "Escreva o seu estado…", onChange: (ev) => stx({ ...tx, t: ev.target.value }), rows: 5, className: "w-full rounded-xl p-4 text-center font-bold", style: { background: tx.bg, color: "#fff", fontSize: 20, resize: "none", outline: "none" } }),
         u.jsx("div", { className: "flex gap-2 my-3", children: BGSTC.map((cc) => u.jsx("button", { onClick: () => stx({ ...tx, bg: cc }), "aria-label": cc, style: { width: 30, height: 30, borderRadius: "50%", background: cc, border: tx.bg === cc ? "3px solid " + k.ink : "2px solid " + k.line } }, cc)) }),
         u.jsx("div", { className: "text-xs mb-3", style: { color: k.mute }, children: tx.t.length + "/280 · fica 45 segundos" }),
+        bgStDurUi(e, bgDur, setBgDur, k),
         u.jsx("button", { disabled: !tx.t.trim(), onClick: postText, className: "w-full py-3 rounded-full font-bold", style: { background: k.saffron, color: k.onAccent, opacity: tx.t.trim() ? 1 : 0.5 }, children: "Publicar" }),
       ] }) }),
       l &&
@@ -10604,6 +10615,7 @@ function X_({
                 style: { color: k.mute },
                 children: x("statusMax"),
               }),
+              bgStDurUi(e, bgDur, setBgDur, k),
               u.jsx("input", {
                 ref: w,
                 type: "file",

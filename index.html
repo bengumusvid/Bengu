@@ -10942,7 +10942,7 @@ function ex({ r: e, cardProps: t }) {
     ref: n,
     "data-nodl": v ? void 0 : "1",
     className: "snap-start relative bg-black",
-    style: { height: "calc(100dvh - 56px)", minHeight: "calc(100dvh - 56px)", maxHeight: "calc(100dvh - 56px)", overflow: "hidden", scrollSnapStop: "always" },
+    style: { height: "100%", minHeight: "100%", maxHeight: "100%", overflow: "hidden", scrollSnapStop: "always" },
     children: [
       u.jsx("video", {
         ref: r,
@@ -11015,6 +11015,13 @@ function ex({ r: e, cardProps: t }) {
         className: "absolute flex flex-col items-center gap-2",
         style: { right: 10, bottom: "calc(84px + env(safe-area-inset-bottom, 0px))" },
         children: [
+          u.jsx("button", {
+            onClick: () => { const v_ = r.current; if (!v_) return; try { const fe = document.fullscreenElement || document.webkitFullscreenElement; if (fe) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else if (v_.requestFullscreen) { v_.requestFullscreen().catch(() => {}); } else if (v_.webkitRequestFullscreen) { v_.webkitRequestFullscreen(); } else if (v_.webkitEnterFullscreen) { v_.webkitEnterFullscreen(); } v_.play().catch(() => {}); c(!1); } catch (er) {} },
+            className: f,
+            "aria-label": "Expandir vídeo",
+            title: "Expandir vídeo",
+            children: u.jsx("span", { style: { fontSize: 26, lineHeight: "28px" }, children: "⛶" }),
+          }),
           u.jsxs("button", {
             onClick: () => d.onLike(e.post.id),
             className: f,
@@ -11074,6 +11081,14 @@ function ex({ r: e, cardProps: t }) {
   });
 }
 function tx({ posts: e, cardProps: t }) {
+  const bgW = B.useRef(null), [bgH, bgSetH] = B.useState(null);
+  B.useEffect(() => {
+    let raf = 0;
+    const m = () => { raf = 0; const el = bgW.current; if (!el) return; const nv = document.querySelector("nav.fixed"), nh = nv ? nv.offsetHeight : 56, top = Math.max(0, el.getBoundingClientRect().top), h = Math.floor((window.visualViewport ? window.visualViewport.height : window.innerHeight) - top - nh); bgSetH(h > 200 ? h : null); };
+    const q = () => { if (!raf) raf = requestAnimationFrame(m); };
+    m(); window.addEventListener("resize", q); window.addEventListener("scroll", q, true);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", q); window.removeEventListener("scroll", q, true); };
+  }, []);
   const r = e
     .filter((n) => n.visibility === "public")
     .flatMap((n) =>
@@ -11082,7 +11097,8 @@ function tx({ posts: e, cardProps: t }) {
         .map((s, i) => ({ post: n, item: s, key: `${n.id}-${i}` })),
     );
   return u.jsxs("div", {
-    style: { position: "relative" },
+    ref: bgW,
+    style: { position: "relative", height: bgH || "calc(100dvh - 56px)" },
     children: [
       u.jsx("button", {
         onClick: () => window.bengu_open_record && window.bengu_open_record(),
@@ -11094,7 +11110,7 @@ function tx({ posts: e, cardProps: t }) {
       r.length
         ? u.jsx("div", {
             className: "overflow-y-scroll snap-y snap-mandatory",
-            style: { height: "calc(100dvh - 56px)", overscrollBehavior: "contain" },
+            style: { height: "100%", overscrollBehavior: "contain" },
             children: r.map((n) => u.jsx(ex, { r: n, cardProps: t }, n.key)),
           })
         : u.jsx("p", {

@@ -22869,5 +22869,17 @@ if(document.body)setTimeout(start,3000);else document.addEventListener("DOMConte
   };
 })();
 </script>
+<script>/* BENGU: menus/diálogos por cima do feed — o player nativo de vídeo do navegador (aviso "Sem ligação Wi-Fi… REPRODUZIR") desenha-se POR CIMA da página e corta o menu. Enquanto houver um menu/diálogo aberto, os vídeos ficam escondidos e o fundo não rola. */
+(function(){
+var st=document.createElement("style");
+st.textContent="html.bg-ovl video{visibility:hidden!important}html.bg-ovl,html.bg-ovl body{overflow:hidden!important}";
+document.head.appendChild(st);
+var SEL='[role="menu"],[role="dialog"],[aria-modal="true"]',raf=0,on=false;
+function check(){raf=0;var f=!!document.querySelector(SEL);if(f!==on){on=f;document.documentElement.classList.toggle("bg-ovl",f)}}
+function sched(){if(!raf)raf=requestAnimationFrame(check)}
+function start(){new MutationObserver(sched).observe(document.body,{childList:true,subtree:true});check()}
+if(document.body)start();else document.addEventListener("DOMContentLoaded",start)
+})();
+</script>
 </body>
 </html>

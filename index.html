@@ -55,11 +55,17 @@ window.addEventListener("load",function(){setTimeout(go,8000)});
 <script>
 /* BENGU LITE — modo economia de dados.
    Liga sozinho com "Economizar dados" do telemóvel ou rede lenta; ou pelo botão ⚡ / ?lite=1 (desliga com ?lite=0). */
+/* BENGU: só um som de cada vez — ao começar um vídeo/áudio com som, os outros com som são pausados */
+(function(){var P=HTMLMediaElement.prototype,op=P.play,seen=new Set();
+ function aud(o){return !o.paused&&!o.ended&&!o.muted&&o.volume>0}
+ function enforce(me){if(window.__bgRec||me.muted||me.volume<=0)return;seen.forEach(function(o){if(o===me)return;if(o.paused&&!o.isConnected){seen.delete(o);return}if(aud(o)){try{o.pause()}catch(e){}}})}
+ P.play=function(){var me=this;try{enforce(me);seen.add(me)}catch(e){}return op.apply(me,arguments)};
+ ["play","playing","volumechange"].forEach(function(ev){document.addEventListener(ev,function(e){var me=e.target;if(!me||!me.pause)return;try{if(!me.paused){seen.add(me);enforce(me)}}catch(x){}},true)})})();
 (function(){
 var q=(location.search.match(/[?&]lite=(\d)/)||[])[1],st=null;
 try{if(q!=null)localStorage.setItem("bg_lite",q);st=localStorage.getItem("bg_lite")}catch(e){}
 var c=navigator.connection||{},auto=!!c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||"");
-var LITE=st!=null?st==="1":auto;window.BENGU_LITE=LITE;
+var LITE=st==="1";window.BENGU_LITE=LITE;
 if(!LITE){addBtn(false);return}
 /* 1) Polling: pausa com a app em segundo plano e abranda os de 3-5 s */
 var SI=window.setInterval.bind(window);
@@ -3183,7 +3189,7 @@ window.bengu_prep_audio=function(file){return new Promise(function(ok){var done=
     for(i=0;i<n;i++){v=0;for(k=0;k<ch;k++)v+=d[k][i];v/=ch;v=Math.max(-1,Math.min(1,v));out.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
     fin(new Blob([out.buffer],{type:"audio/wav"}))}catch(e){fin(null)}},function(){fin(null)});if(pr&&pr.catch)pr.catch(function(){fin(null)})}).catch(function(){fin(null)})}catch(e){fin(null)}})};
 window.bengu_use_audio=function(url,label,prep,isVideo){if(!tok()){alert("Inicie sessão para criar um reel.");return}window.__bgReelAudio={url:prep||url,label:label||"Som de vídeo",prep:!!prep,lite:!prep&&!!isVideo};window.bengu_open_record()};
-window.bengu_open_record=window.bengu_open_live=function(){
+window.bengu_open_record=window.bengu_open_live=function(){window.__bgRec=true;
  var PGT=window.__bgReelTarget||null;window.__bgReelTarget=null;
  if(!tok()){alert("Inicie sessão para gravar um reel.");return}
  if(!navigator.mediaDevices||!window.MediaRecorder){alert("Este navegador não permite gravar vídeo.");return}
@@ -3251,7 +3257,7 @@ window.bengu_open_record=window.bengu_open_live=function(){
     W=Math.round(vw*k);H=Math.round(vh*k);W-=W%2;H-=H%2;cv.width=W;cv.height=H;
     if(vw>vh&&portrait){fill=false;cv.style.objectFit="contain"}else{fill=true;cv.style.objectFit="cover";fitB.textContent="⤡"}
     hq.textContent=(sh>=1080?"FHD":sh>=720?"HD":"SD")+" "+Math.round(st.frameRate||30)+"fps"+(vw>vh&&portrait?" ↔":"")})})}
- function stopAll(){closed=true;try{preMic&&preMic.getTracks().forEach(function(t){t.stop()});preMic=null}catch(e){}try{bgSeg&&bgSeg.close()}catch(e){}cancelAnimationFrame(raf);clearInterval(timer);try{if(rec&&rec.state!=="inactive")rec.stop()}catch(e){}
+ function stopAll(){window.__bgRec=false;closed=true;try{preMic&&preMic.getTracks().forEach(function(t){t.stop()});preMic=null}catch(e){}try{bgSeg&&bgSeg.close()}catch(e){}cancelAnimationFrame(raf);clearInterval(timer);try{if(rec&&rec.state!=="inactive")rec.stop()}catch(e){}
   [cam,micStream].forEach(function(s){if(s)s.getTracks().forEach(function(t){t.stop()})});stopRecSrcs();stopPv();cmtFree();try{pv.pause()}catch(e){}try{musicEl&&musicEl.pause()}catch(e){}if(actx)try{actx.close()}catch(e){}
   if(blob&&pv.src)try{URL.revokeObjectURL(pv.src)}catch(e){}}
  close.onclick=function(){if(recording&&!confirm("Parar e sair? A gravação atual será perdida."))return;stopAll();o.remove()};

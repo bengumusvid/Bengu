@@ -9271,7 +9271,7 @@ function J_() {
     }),
     at = (I) => {
       var V;
-      (we(I), se(!1), (V = window.scrollTo) == null || V.call(window, 0, 0));
+      (we(I), se(!1), (V = window.scrollTo) == null || V.call(window, 0, 0), I === "feed" && window.__bgTopShow && window.__bgTopShow());
     },
     nd = async () => {
       const I = a_();
@@ -9584,6 +9584,7 @@ function J_() {
             X === "feed" &&
               u.jsxs(u.Fragment, {
                 children: [
+                  u.jsx("div", { id: "bg-topstrip", children: u.jsxs("div", { className: "bg-topin", children: [
                   u.jsx(X_, {
                     me: h,
                     users: E,
@@ -9650,6 +9651,7 @@ function J_() {
                       ),
                     ),
                   }),
+                  ] }) }),
                   Y !== "users" && u.jsx(BgPinned, {}),
                   Y === "following" && O.length > 0 && u.jsx(BgFolder, { ids: O.filter((id) => E[id]), users: E, onOpen: td }),
                   Y === "users"
@@ -22879,6 +22881,43 @@ function check(){raf=0;var f=!!document.querySelector(SEL);if(f!==on){on=f;docum
 function sched(){if(!raf)raf=requestAnimationFrame(check)}
 function start(){new MutationObserver(sched).observe(document.body,{childList:true,subtree:true});check()}
 if(document.body)start();else document.addEventListener("DOMContentLoaded",start)
+})();
+</script>
+<script>/* BENGU: o bloco dos estados + abas (Para si / A seguir / Utilizadores / Favoritos) fica escondido. Aparece ao puxar o feed para baixo quando já está no topo, ou ao tocar em Home; volta a esconder-se quando se desce no feed. */
+(function(){
+var H=document.documentElement,st=document.createElement("style");
+st.textContent="#bg-topstrip{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease,visibility 0s}#bg-topstrip>.bg-topin{min-height:0;overflow:hidden}html:not(.bg-top-on) #bg-topstrip{grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s ease,visibility 0s .3s}html.bg-top-nt #bg-topstrip{transition:none!important}";
+document.head.appendChild(st);
+function strip(){return document.getElementById("bg-topstrip")}
+function scY(){return window.pageYOffset||document.documentElement.scrollTop||0}
+function isOn(){return H.classList.contains("bg-top-on")}
+function show(){H.classList.add("bg-top-on")}
+function hide(){
+ if(!isOn())return;var s=strip(),h=s?s.offsetHeight:0;
+ H.classList.add("bg-top-nt");H.classList.remove("bg-top-on");void H.offsetHeight;
+ if(h)window.scrollTo(0,Math.max(0,scY()-h));
+ requestAnimationFrame(function(){H.classList.remove("bg-top-nt")})}
+window.__bgTopShow=show;window.__bgTopHide=hide;
+var tk=0;
+window.addEventListener("scroll",function(){
+ if(tk||!isOn())return;
+ tk=requestAnimationFrame(function(){tk=0;var s=strip();if(s&&scY()>s.offsetHeight+80)hide()})},{passive:true});
+function feedOk(t){
+ if(window.__bgTab!=="feed"||!strip()||isOn())return false;
+ if(document.querySelector('[role="menu"],[role="dialog"],[aria-modal="true"]'))return false;
+ if(t&&t.closest&&t.closest('.fixed,[style*="position:fixed"],[style*="position: fixed"]'))return false;
+ return true}
+var sy=0,sx=0,go=false;
+document.addEventListener("touchstart",function(e){
+ go=false;if(e.touches.length!==1||scY()>0||!feedOk(e.target))return;
+ sy=e.touches[0].clientY;sx=e.touches[0].clientX;go=true},{passive:true});
+document.addEventListener("touchmove",function(e){
+ if(!go)return;var t=e.touches[0],dy=t.clientY-sy,dx=Math.abs(t.clientX-sx);
+ if(dy<-6||dx>Math.abs(dy)+12){go=false;return}
+ if(dy>6&&e.cancelable)e.preventDefault();
+ if(dy>48&&scY()<=0){go=false;show()}},{passive:false});
+document.addEventListener("touchend",function(){go=false},{passive:true});
+window.addEventListener("wheel",function(e){if(e.deltaY<-30&&scY()<=0&&feedOk(e.target))show()},{passive:true});
 })();
 </script>
 </body>

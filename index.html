@@ -734,7 +734,7 @@ function chk(){if(!document.getElementById("bg-fb")||Date.now()-t0>6000)done();e
 var re=false;try{re=performance.getEntriesByType("navigation")[0].type==="reload"}catch(e){}
 window.__bgReload=re;
 try{if(re)window.__bgSaved=JSON.parse(sessionStorage.getItem("bg_view")||"null")}catch(e){}
-if(re&&sp){sp.remove();sp=null}else chk()})();</script>
+chk()})();</script>
   <script>/* BENGU 4.40: fase inicial. Taxas de pagamento e competições só aparecem ao administrador até o Bengu chegar a 100 000 utilizadores. As funcionalidades continuam a existir. */
 (function(){
 var TH=100000,KEY="bg_ucount",U="https://cnpkgauzhoyzlhtcexiv.supabase.co",K="sb_publishable_pk8EKbcwtTdat2c8BXsIpg_FmJd_iQZ",n=0,t0=0;

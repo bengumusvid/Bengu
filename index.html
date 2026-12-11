@@ -20549,7 +20549,7 @@ segs.forEach(s=>{if(s.j||s.city)return;s.spr=s.spr.filter(sp=>sp.t!=='t'||s.z===
     kd=f?(h2<.45?0:h2<.75?1:h2<.9?2:3):(h2<.7?0:h2<.85?2:3);
    s.spr.push({t:'t',off:off,hw:.1,k:kd,sz:kd===3?.9+h*.7:1.9+h*.8})}})});
 const PROV=['Cidade de Maputo','Maputo','Gaza','Inhambane','Sofala','Manica','Tete','Zambézia','Nampula','Cabo Delgado','Nampula','Niassa'];
-segs.forEach(s=>{if(s.m&&!s.j){if(s.i%5===0)s.spr.push({t:'mp',off:((s.i*37)%100/100-.5)*2.6,hw:0});if((s.i*2654435761>>>0)%8===0){s.ph=((s.i*97)%100/100-.5)*1.7;s.spr.push({t:'ph',off:s.ph,hw:0})}}});
+segs.forEach(s=>{if(s.m&&!s.j){if(s.i%5===0)s.spr.push({t:'mp',off:((s.i*37)%100/100-.5)*2.6,hw:0});/* BENGU: a lama já não tem covas (só lama) */}});
 cityStart.forEach((a0,k)=>{if(k>0&&PROV[k]===PROV[k-1])return;for(let q=1;q<=6;q++){const s=segs[a0+q];if(s)s.prov=PROV[k]}const s=segs[a0+2];if(s)s.spr.push({t:'P',off:1.75,hw:0,txt:PROV[k]})});
 /* ---------- BENGU: paragens de autocarro em todas as cidades e ao longo da viagem ---------- */
 /* BENGU: BAÍAS. Paragens e bombas ficam num alargamento da estrada (à direita), com entrada e saída em cunha, fora da faixa: o autocarro entra, pára e sai sem bloquear o trânsito nem bater. BAYB/BAYS = largura da baía da paragem/da bomba; BAYTI/BAYFL/BAYTO = nº de segmentos da entrada, da parte plana (de cada lado do centro) e da saída */

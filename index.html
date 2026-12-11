@@ -732,6 +732,7 @@ setInterval(tick,250);
     <script>(function(){var t0=Date.now(),sp=document.getElementById("bg-splash");function done(){if(!sp)return;sp.classList.add("out");setTimeout(function(){sp&&sp.remove();sp=null},500)}
 function chk(){if(!document.getElementById("bg-fb")||Date.now()-t0>6000)done();else setTimeout(chk,50)}
 var re=false;try{re=performance.getEntriesByType("navigation")[0].type==="reload"}catch(e){}
+window.__bgReload=re;
 try{if(re)window.__bgSaved=JSON.parse(sessionStorage.getItem("bg_view")||"null")}catch(e){}
 if(re&&sp){sp.remove();sp=null}else chk()})();</script>
   <script>/* BENGU 4.40: fase inicial. Taxas de pagamento e competições só aparecem ao administrador até o Bengu chegar a 100 000 utilizadores. As funcionalidades continuam a existir. */
@@ -8279,7 +8280,7 @@ function J_() {
         (document.body.style.background = k.paper),
         (document.documentElement.style.colorScheme = o ? "dark" : "light"));
     }, [e, o, n.theme]));
-  const [l, c] = B.useState(!0),
+  const [l, c] = B.useState(!window.__bgReload),
     [d, p] = B.useState(!1),
     [w, f] = B.useState(!1);
   B.useEffect(() => {

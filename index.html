@@ -13788,7 +13788,7 @@ function lx({
                 children: [
                   u.jsx("div", { className: "text-sm font-semibold", style: { color: k.ink }, children: Tu.lang === "pt" ? "Tradução de voz" : "Voice translation" }),
                   u.jsx("div", { className: "text-xs", style: { color: k.mute }, children: Tu.lang === "pt" ? "Conversas dobradas e músicas com legendas, nos vídeos com som." : "Speech is dubbed and music is captioned, on videos with sound." }),
-                  !!i.voiceTr && localStorage.getItem("bg_voicetr_err") && u.jsx("div", { className: "text-xs", style: { color: k.mute }, children: (Tu.lang === "pt" ? "Último erro: " : "Last error: ") + localStorage.getItem("bg_voicetr_err") }),
+                  !!i.voiceTr && localStorage.getItem("bg_voicetr_err") && u.jsx("div", { className: "text-xs", style: { color: k.mute }, children: (Tu.lang === "pt" ? "Estado: " : "Status: ") + localStorage.getItem("bg_voicetr_err") }),
                 ],
               }),
               u.jsx(Ws, { on: !!i.voiceTr, onChange: (R) => a("voiceTr", R), label: Tu.lang === "pt" ? "Tradução de voz" : "Voice translation" }),
@@ -22898,7 +22898,7 @@ if(document.body)start();else document.addEventListener("DOMContentLoaded",start
 /* BENGU — Tradução de voz por IA: conversas dobradas e músicas legendadas, só se activada nas definições; sem botão sobre o vídeo */
 (function(){
 var U="https://cnpkgauzhoyzlhtcexiv.supabase.co",K="sb_publishable_pk8EKbcwtTdat2c8BXsIpg_FmJd_iQZ",MAXB=25*1048576;
-var cap,cur,cache={},music={},busy=false,played=0,blockedUntil=0,dv,dvol=1,said=-1,noDub=false;
+var cap,cur,cache={},music={},busy=false,played=0,blockedUntil=0,dv,dvol=1,said=-1,noDub=false,spoke=false,asked=0;
 var SY=window.speechSynthesis;
 if(SY)SY.getVoices();
 function voice(){var l=L();return SY&&SY.getVoices().filter(function(x){return String(x.lang).slice(0,2).toLowerCase()===l})[0]}
@@ -22911,14 +22911,16 @@ function dub(v,seg,i,vo){
  said=i;SY.cancel();
  var u=new SpeechSynthesisUtterance(seg.t);u.voice=vo;u.lang=vo.lang;
  u.rate=Math.min(1.6,Math.max(1,seg.t.length/(14*Math.max(.5,seg.e-seg.s))));
- u.onerror=function(e){if(e.error!=="canceled"&&e.error!=="interrupted"){noDub=true;stopDub()}};
+ u.onstart=function(){spoke=true;fail("dobragem a funcionar")};
+ if(!spoke&&!asked)asked=Date.now();
+ u.onerror=function(e){if(e.error!=="canceled"&&e.error!=="interrupted"){noDub=true;fail("voz do telemóvel falhou ("+e.error+"): a usar legendas");stopDub()}};
  SY.speak(u);
 }
 function on(){try{return !!JSON.parse(localStorage.getItem("bengu_prefs")||"{}").voiceTr}catch(e){return false}}
 function L(){return (localStorage.getItem("bengu_lang")||navigator.language||"pt").slice(0,2).toLowerCase()}
 function tok(){try{return JSON.parse(localStorage.getItem("sb-cnpkgauzhoyzlhtcexiv-auth-token")).access_token}catch(e){return null}}
 function src(v){return (v.currentSrc||v.src||"").split("#")[0]}
-function fail(code){try{localStorage.setItem("bg_voicetr_err",code)}catch(e){}console.warn("translate-voice:",code)}
+function fail(code){try{localStorage.setItem("bg_voicetr_err",code)}catch(e){}console.info("translate-voice:",code)}
 function isMusic(u,h){
  if(u in music)return Promise.resolve(music[u]);
  if(!/^https?:/.test(u))return Promise.resolve(false);
@@ -22929,26 +22931,66 @@ function isMusic(u,h){
   return music[u]=res.some(function(rows){return rows.some(function(p){return(p.media||[]).some(function(it){return it.url===u&&!!it.music})})});
  });
 }
+/* reconhecimento de voz no próprio telemóvel (Whisper), sem API key; corre num Worker para não bloquear a app */
+var WK=[
+'import {pipeline,Tensor} from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1";',
+'let asr;',
+'onmessage=async function(e){try{',
+' if(!asr)asr=await pipeline("automatic-speech-recognition","Xenova/whisper-base",{dtype:"q8",progress_callback:function(p){if(p.status==="progress"&&/onnx/.test(p.file))postMessage({st:"a descarregar o modelo: "+Math.round(p.progress)+"%"})}});',
+' postMessage({st:"a ouvir o vídeo…"});',
+' const au=e.data,g=asr.model.generation_config;',
+' const x=await asr.processor(au.subarray(0,480000));',
+' const out=await asr.model({input_features:x.input_features,decoder_input_ids:new Tensor("int64",[BigInt(g.decoder_start_token_id)],[1,1])});',
+' let best="en",max=-Infinity;',
+' for(const [k,id] of Object.entries(g.lang_to_id)){const val=out.logits.data[id];if(val>max){max=val;best=k.slice(2,-2)}}',
+' const r=await asr(au,{language:best,task:"transcribe",return_timestamps:true,chunk_length_s:30,stride_length_s:5});',
+' postMessage({lang:best,chunks:r.chunks||[]});',
+'}catch(x){postMessage({err:String(x&&x.message||x)})}};'
+].join("\n");
+var worker;
+function listen(audio){
+ return new Promise(function(ok,no){
+  if(!worker)worker=new Worker(URL.createObjectURL(new Blob([WK],{type:"text/javascript"})),{type:"module"});
+  worker.onmessage=function(e){var d=e.data;if(d.st)fail(d.st);else if(d.err)no(new Error(d.err));else ok(d)};
+  worker.onerror=function(e){worker=null;no(new Error("não consegui carregar o reconhecimento de voz "+(e.message||"")))};
+  worker.postMessage(audio);
+ });
+}
+function audioOf(u){
+ return fetch(u).then(function(r){
+  if(!r.ok)throw new Error("não consegui ler o vídeo: "+r.status);
+  return r.blob();
+ }).then(function(b){
+  if(b.size>MAXB)throw new Error("vídeo maior que 25 MB");
+  return b.arrayBuffer();
+ }).then(function(buf){
+  var AC=window.AudioContext||window.webkitAudioContext,c=new AC({sampleRate:16000});
+  return c.decodeAudioData(buf).then(function(a){c.close();return a.getChannelData(0).slice(0,16000*180)});
+ });
+}
+function google(text,lang){
+ return fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl="+lang+"&q="+encodeURIComponent(text))
+ .then(function(r){if(!r.ok)throw new Error("tradução do texto falhou: "+r.status);return r.json()})
+ .then(function(j){return j[0].map(function(x){return x[0]}).join("")});
+}
 function translate(v,u){
- var t=tok();if(!t)return;
  busy=true;
- var h={apikey:K,Authorization:"Bearer "+t};
- isMusic(u,h).then(function(){
-  var p;
-  if(/^blob:/.test(u)){
-   p=fetch(u).then(function(r){return r.blob()}).then(function(b){
-    if(b.size>MAXB)throw new Error("video maior que 25 MB");
-    var f=new FormData();f.append("file",b,"a.mp4");f.append("lang",L());return{headers:h,body:f}});
-  }else{
-   p=Promise.resolve({headers:{apikey:K,Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({url:u,lang:L()})});
-  }
-  return p.then(function(o){return fetch(U+"/functions/v1/translate-voice",{method:"POST",headers:o.headers,body:o.body})})
-  .then(function(r){return r.text().then(function(x){
-   var d={};try{d=JSON.parse(x)}catch(e){}
-   if(r.status===429){blockedUntil=Date.now()+3600000;fail("429 limite diário");return}
-   if(!d.segments){cache[u]=[];fail(r.status+" "+String(d.error||d.message||x).slice(0,150));return}
-   cache[u]=d.segments;try{localStorage.removeItem("bg_voicetr_err")}catch(e){}
-  })});
+ var t=tok(),h={apikey:K,Authorization:"Bearer "+(t||K)},lang=L();
+ fail("a preparar a tradução…");
+ isMusic(u,h).then(function(){return audioOf(u)}).then(listen).then(function(d){
+  if(d.lang===lang){cache[u]=[];fail("o vídeo já está na língua da app");return}
+  var parts=d.chunks.filter(function(c){return c.text&&c.text.trim()&&!/^\s*[\[(♪]/.test(c.text)});
+  return parts.reduce(function(chain,c){
+   return chain.then(function(list){
+    return google(c.text.trim(),lang).then(function(tx){
+     var st=c.timestamp[0]||0,en=c.timestamp[1];
+     list.push({s:st,e:en==null?st+4:en,t:tx});return list;
+    });
+   });
+  },Promise.resolve([])).then(function(list){
+   cache[u]=list;
+   fail(list.length?list.length+" frases traduzidas":"não encontrei fala neste vídeo");
+  });
  }).catch(function(e){cache[u]=[];fail(String(e&&e.message||e).slice(0,150))})
  .then(function(){busy=false});
 }
@@ -22962,16 +23004,21 @@ function tick(){
  if(!segs){
   hide();stopDub();
   /* só traduz vídeos com som e vistos durante 3 s, para poupar o limite diário */
-  played=cur.muted?0:played+1;
-  if(played>=10&&!busy&&Date.now()>blockedUntil){played=0;translate(cur,u)}
+  if(cur.muted){played=0;fail("o vídeo está sem som: active o som");return}
+  played++;
+  if(played>=10&&!busy){played=0;translate(cur,u)}
   return;
  }
  var t=cur.currentTime,s=null;
  for(var i=0;i<segs.length;i++)if(t>=segs[i].s&&t<=segs[i].e+.3){s=segs[i];break}
  /* conversas: dobragem; música (ou telemóvel sem voz para a língua): legendas */
  var vo=!music[u]&&!noDub&&!cur.muted&&voice();
- if(vo){hide();if(s)dub(cur,s,segs.indexOf(s),vo);return}
- stopDub();
+ if(vo){
+  if(s)dub(cur,s,segs.indexOf(s),vo);
+  /* só esconde as legendas depois de a voz arrancar mesmo */
+  if(spoke){hide();return}
+  if(asked&&Date.now()-asked>2500){noDub=true;fail("a voz do telemóvel não arrancou: a usar legendas");stopDub()}
+ }else stopDub();
  if(!s){hide();return}
  if(!cap){
   cap=document.createElement("div");

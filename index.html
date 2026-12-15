@@ -12676,7 +12676,8 @@ function Ad_({ onBack: e, say: t }) {
                 style: { ...card, cursor: "pointer", border: n === "Denúncias" && v > 0 ? "1px solid #e5484d" : "none" },
                 children: [
                   u.jsx("div", {
-                    className: "text-xl font-extrabold",
+                    className: "font-extrabold",
+                    style: { fontSize: Math.max(9, Math.min(20, Math.floor(115 / (v == null ? 1 : String(v).length)))) + "px", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", fontVariantNumeric: "tabular-nums" },
                     children: v == null ? "…" : v,
                   }),
                   u.jsx("div", {

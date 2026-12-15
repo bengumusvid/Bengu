@@ -4222,6 +4222,7 @@ window.bgVideoEditor = function (root, P) {
   /* ───────── gravação de voz ───────── */
   var recorder = null, recChunks = [], recStream = null, recT0 = 0;
   function recStart() {
+    if (window.bgRecBlocked && window.bgRecBlocked()) { window.bgRecNotice(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast("Este aparelho não permite gravar voz aqui."); return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
       recStream = st; recChunks = []; recorder = new MediaRecorder(st); recT0 = T; recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
@@ -11189,6 +11190,42 @@ function ex({ r: e, cardProps: t }) {
     [hz, setHz] = B.useState(!1),
     bgPl = Do(),
     d = t(e.post);
+  const [bgUi, bgSetUi] = B.useState(!0),
+    bgUiT = B.useRef(null),
+    bgFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const bgShowUi = () => {
+    bgSetUi(!0);
+    clearTimeout(bgUiT.current);
+    if (bgFs()) bgUiT.current = setTimeout(() => bgSetUi(!1), 5000);
+  };
+  B.useEffect(() => {
+    const onFs = () => {
+      if (bgFs()) bgShowUi();
+      else { clearTimeout(bgUiT.current); bgSetUi(!0); }
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+      clearTimeout(bgUiT.current);
+    };
+  }, []);
+  B.useEffect(() => {
+    const vb = r.current;
+    if (!vb || (e.post.allowDownload && (d.isMine || d.user.allowDl !== !1))) return;
+    const onP = () => window.__bgNoDlPlaying && window.__bgNoDlPlaying.add(vb);
+    const onS = () => window.__bgNoDlPlaying && window.__bgNoDlPlaying.delete(vb);
+    vb.addEventListener("play", onP);
+    vb.addEventListener("pause", onS);
+    vb.addEventListener("ended", onS);
+    return () => {
+      vb.removeEventListener("play", onP);
+      vb.removeEventListener("pause", onS);
+      vb.removeEventListener("ended", onS);
+      onS();
+    };
+  }, [e.post.id]);
   B.useEffect(() => {
     const g = n.current,
       b = r.current;
@@ -11240,9 +11277,10 @@ function ex({ r: e, cardProps: t }) {
   return u.jsxs("div", {
     ref: n,
     "data-nodl": v ? void 0 : "1",
-    className: "snap-start relative bg-black",
+    className: "snap-start relative bg-black" + (bgUi || !bgFs() ? "" : " bg-ui-off"),
     style: { height: "100%", minHeight: "100%", maxHeight: "100%", overflow: "hidden", scrollSnapStop: "always" },
     children: [
+      u.jsx("style", { children: ".bg-ov{transition:opacity .3s}.bg-ui-off .bg-ov{opacity:0!important;pointer-events:none!important}" }),
       u.jsx("video", {
         ref: r,
         src: e.item.url, poster: e.item.cover || undefined,
@@ -11257,7 +11295,7 @@ function ex({ r: e, cardProps: t }) {
         onEnded: w,
         className: "w-full h-full",
         style: { objectFit: "cover" },
-        onClick: p,
+        onClick: () => { if (!bgUi && bgFs()) { bgShowUi(); return; } p(); bgShowUi(); },
       }),
       l &&
         u.jsx("div", {
@@ -11273,7 +11311,7 @@ function ex({ r: e, cardProps: t }) {
       u.jsx("button", {
         onClick: () => o(!a),
         "aria-label": x("muteBtn"),
-        className: "absolute p-2 rounded-full",
+        className: "absolute p-2 rounded-full bg-ov",
         style: {
           top: 10,
           left: 10,
@@ -11283,7 +11321,7 @@ function ex({ r: e, cardProps: t }) {
         children: a ? u.jsx(I_, { size: 18 }) : u.jsx(O_, { size: 18 }),
       }),
       u.jsxs("div", {
-        className: "absolute left-0 bottom-0 right-16 p-4 text-white",
+        className: "absolute left-0 bottom-0 right-16 p-4 text-white bg-ov",
         style: { background: "linear-gradient(transparent, rgba(0,0,0,0.65))" },
         children: [
           u.jsxs("div", {
@@ -11330,12 +11368,12 @@ function ex({ r: e, cardProps: t }) {
       }),
       (d.isMine || d.user.showViews) &&
         u.jsxs("div", {
-          className: "absolute text-xs text-white",
+          className: "absolute text-xs text-white bg-ov",
           style: { top: 10, right: 10, padding: "5px 10px", borderRadius: 999, background: "rgba(0,0,0,.45)" },
           children: ["👀 ", Mt(e.post.views)],
         }),
       u.jsxs("div", {
-        className: "absolute flex flex-col items-center gap-2",
+        className: "absolute flex flex-col items-center gap-2 bg-ov",
         style: { right: 10, bottom: "calc(84px + env(safe-area-inset-bottom, 0px))" },
         children: [
           u.jsx("button", {
@@ -13204,6 +13242,7 @@ function ox({ me: e, other: t, otherId: r, addUsers: n, onBack: s, say: i }) {
   };
   const toggleRec = async () => {
     if (rcOn) { rcR.current && rcR.current.stop(); return; }
+    if (window.bgRecBlocked && window.bgRecBlocked()) { window.bgRecNotice(); return; }
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: !0 });
       const mr = new MediaRecorder(st), ch = [];
@@ -20532,11 +20571,12 @@ const SEG=200,RW=3000,D=.9,DRAW=window.BENGU_LITE?90:170,PZ=1000;/* BENGU: DRAW3
 const V={car:{n:'Sedan Evo',col:'#f1f3f6',max:10000,acc:11,w:1,steer:1,cam:1100,cab:900,k:'car',d:'Equilibrado'},muscle:{n:'Muscle',col:'#e8710a',max:12500,acc:10,w:1.1,steer:.95,cam:950,cab:700,k:'muscle',d:'Potente'},suv:{n:'Jipe 4x4',col:'#f4f5f7',max:10000,acc:15,w:1.1,steer:.85,cam:1500,cab:1250,k:'suv',d:'Robusto'},
 sport:{n:'Supercarro',col:'#d4141c',max:17500,acc:12,w:1.04,steer:1.15,cam:850,cab:600,k:'sport',d:'Rápido e ágil'},
 trailer:{n:'Camião c/ reboque',col:'#c1121f',max:10000,acc:24,w:1.05,steer:.6,cam:3300,cab:2400,k:'trailer',d:'Carga pesada'},
-truck:{n:'Camião',col:'#1e78d8',max:10000,acc:20,w:1.05,steer:.72,cam:2000,cab:1750,k:'truck',d:'Pesado e lento'},bus:{n:'Autocarro',col:'#f4f6f8',max:7500,acc:18,w:1.05,steer:.62,cam:2900,cab:1500,k:'bus',d:'Faz paragens e leva passageiros'}};
+truck:{n:'Camião',col:'#1e78d8',max:10000,acc:20,w:1.05,steer:.72,cam:2000,cab:1750,k:'truck',d:'Pesado e lento'},bus:{n:'Autocarro',col:'#f4f6f8',max:7500,acc:18,w:1.05,steer:.62,cam:2900,cab:1500,k:'bus',d:'Faz paragens e leva passageiros'},hyper:{n:'Bengu Hyper',col:'#0b3d91',max:40000,acc:10,w:1.08,steer:1.1,cam:800,cab:520,k:'hyper',d:'Só com selo ✅ · 12 marchas',vip:1}};
 /* BENGU: velocidade máxima (km/h) nas montanhas, a subir (inclinação 0,30 ou mais) e a descer (inclinação -0,08 ou menos): turismos 120, camiões 60. Em subidas mais suaves sobem mais depressa. */
 const CLIMB={car:120,muscle:120,suv:120,sport:120,truck:60,trailer:60,bus:60};
 const FLAT_CAP=9000; /* 180 km/h em plano e subida suave; na descida vai até ao máximo do veículo */
-const hillCap=sl=>{const cs=(CLIMB[S.veh]||120)*50;return sl<.04?1e9:cs*.3/Math.min(sl,.3)};
+const HYPER_FLAT=30000; /* Bengu Hyper: 600 km/h em plano */
+const hillCap=sl=>{if(V[S.veh]&&V[S.veh].k==='hyper')return sl<.04?1e9:20000; /* Bengu Hyper: 400 km/h a subir */const cs=(CLIMB[S.veh]||120)*50;return sl<.04?1e9:cs*.3/Math.min(sl,.3)};
 const ld=()=>{try{return JSON.parse(localStorage.getItem('ev_s2'))||{}}catch(e){return{}}};
 const S=Object.assign({ctl:'setas',cam:'tras',snd:'1',inv:'0',veh:'car',dif:'normal',acc:'auto',cid:'0'},ld());
 const sv_=()=>{try{localStorage.setItem('ev_s2',JSON.stringify(S))}catch(e){}};
@@ -20667,7 +20707,7 @@ const camH=()=>{const v=V[S.veh];return S.cam==='alta'?v.cam*2.4:S.cam==='tras'?
 function rq(s,a,b,c){const p=s.p1,q=s.p2;X.fillStyle=c;X.beginPath();X.moveTo(p.sx+p.sw*a,p.sy+1);X.lineTo(p.sx+p.sw*b,p.sy+1);X.lineTo(q.sx+q.sw*b,q.sy);X.lineTo(q.sx+q.sw*a,q.sy);X.fill()}
 const GR=[['#8a8f86','#80857c'],['#1f6b34','#1b6130'],['#5aa23a','#549a36']];
 /* ---------- carros desenhados (traseira e frente), guardados em cache ---------- */
-const KD={hatch:{w:780,h:.8,tp:.27,cb:.46},sedan:{w:830,h:.76,tp:.29,cb:.44},suv:{w:880,h:.98,tp:.34,cb:.5},van:{w:900,h:1.1,tp:.4,cb:.52},sport:{w:850,h:.58,tp:.3,cb:.36},muscle:{w:900,h:.6,tp:.31,cb:.38},truck:{w:1120,h:1.65},trailer:{w:1120,h:1.65},bus:{w:1150,h:1.55}};
+const KD={hatch:{w:780,h:.8,tp:.27,cb:.46},sedan:{w:830,h:.76,tp:.29,cb:.44},suv:{w:880,h:.98,tp:.34,cb:.5},van:{w:900,h:1.1,tp:.4,cb:.52},sport:{w:850,h:.58,tp:.3,cb:.36},hyper:{w:880,h:.5,tp:.3,cb:.33},muscle:{w:900,h:.6,tp:.31,cb:.38},truck:{w:1120,h:1.65},trailer:{w:1120,h:1.65},bus:{w:1150,h:1.55}};
 const sh=(c,p)=>{const n=parseInt(c.slice(1),16),t=p<0?0:255,q=Math.abs(p),f=v=>Math.round(v+(t-v)*q);return'rgb('+f(n>>16)+','+f((n>>8)&255)+','+f(n&255)+')'};
 function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.quadraticCurveTo(x+w,y,x+w,y+r);g.lineTo(x+w,y+h-r);g.quadraticCurveTo(x+w,y+h,x+w-r,y+h);g.lineTo(x+r,y+h);g.quadraticCurveTo(x,y+h,x,y+h-r);g.lineTo(x,y+r);g.quadraticCurveTo(x,y,x+r,y)}
 const vg=(g,y0,y1,st)=>{const a=g.createLinearGradient(0,y0,0,y1);st.forEach(q=>a.addColorStop(q[0],q[1]));return a};
@@ -20681,7 +20721,7 @@ function paintBus(g,col,w,o){g.save();g.fillStyle='rgba(0,0,0,.4)';g.beginPath()
  g.fillStyle=o.br?'#ff2b2b':'#a01515';rr(g,-w*.46,-w*.5,w*.12,w*.14,w*.02);g.fill();rr(g,w*.34,-w*.5,w*.12,w*.14,w*.02);g.fill();
  g.fillStyle=(o.bk&&(o.L||o.hz))?'#ffb000':'#5a3d05';g.fillRect(-w*.46,-w*.65,w*.1,w*.06);g.fillStyle=(o.bk&&(o.R||o.hz))?'#ffb000':'#5a3d05';g.fillRect(w*.36,-w*.65,w*.1,w*.06);
  g.fillStyle='#eee';rr(g,-w*.12,-w*.44,w*.24,w*.08,w*.01);g.fill();g.restore()}
-function paintCar(g,kd,col,w,o){if(kd==='truck')return paintTruck(g,col,w,o);if(kd==='bus')return paintBus(g,col,w,o);
+function paintCar(g,kd,col,w,o){if(kd==='hyper')return paintHyper(g,col,w,o);if(kd==='truck')return paintTruck(g,col,w,o);if(kd==='bus')return paintBus(g,col,w,o);
  const d=KD[kd],fr=o.front,bt=-w*d.cb,bb=-w*.12,rt=-w*d.h,tp=w*d.tp;g.save();
  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(0,-w*.012,w*.6,w*.075,0,0,TAU);g.fill();
  g.fillStyle='#0b0b0d';rr(g,-w*.49,-w*.23,w*.17,w*.23,w*.035);g.fill();rr(g,w*.32,-w*.23,w*.17,w*.23,w*.035);g.fill();
@@ -20713,6 +20753,44 @@ function paintCar(g,kd,col,w,o){if(kd==='truck')return paintTruck(g,col,w,o);if(
  g.fillStyle='rgba(0,0,0,.6)';rr(g,-w*.5,bb-w*.03,w*.19,w*.05,w*.02);g.fill();rr(g,w*.31,bb-w*.03,w*.19,w*.05,w*.02);g.fill();
  g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=w*.004;for(let i=0;i<5;i++){const u=i*w*.035;g.beginPath();g.moveTo(-w*.48+u,-w*.2);g.lineTo(-w*.48+u,-w*.02);g.moveTo(w*.34+u,-w*.2);g.lineTo(w*.34+u,-w*.02);g.stroke()}
  g.restore()}
+/* BENGU: Bengu Hyper — hipercarro largo e baixo; na frente, grelha em ferradura com «Bengu» em itálico */
+function paintHyper(g,col,w,o){
+ const fr=o.front,rt=-w*.44,bt=-w*.2,bb=-w*.09;
+ g.save();
+ g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.ellipse(0,-w*.01,w*.6,w*.075,0,0,TAU);g.fill();
+ [-1,1].forEach(s=>{const wx=s*w*.34,wy=-w*.085;
+  g.fillStyle='#0b0b0d';g.beginPath();g.ellipse(wx,wy,w*.092,w*.088,0,0,TAU);g.fill();
+  const rg=g.createRadialGradient(wx,wy,0,wx,wy,w*.06);rg.addColorStop(0,'#e3e8ef');rg.addColorStop(.55,'#7b828d');rg.addColorStop(1,'#20242b');
+  g.fillStyle=rg;g.beginPath();g.ellipse(wx,wy,w*.058,w*.058,0,0,TAU);g.fill();
+  g.fillStyle='#0b0b0d';g.beginPath();g.ellipse(wx,wy,w*.016,w*.016,0,0,TAU);g.fill();
+ });
+ g.fillStyle=vg(g,bt,bb,[[0,sh(col,.3)],[.45,col],[1,sh(col,-.5)]]);rr(g,-w*.47,bt,w*.94,bb-bt,w*.05);g.fill();
+ const cabP=()=>{g.beginPath();g.moveTo(-w*.33,bt+w*.01);g.lineTo(-w*.22,rt);g.quadraticCurveTo(0,rt-w*.035,w*.22,rt);g.lineTo(w*.33,bt+w*.01);g.closePath()};
+ cabP();const gl=g.createLinearGradient(0,rt,0,bt);gl.addColorStop(0,'#5d7690');gl.addColorStop(.45,'#1b2a38');gl.addColorStop(1,'#070d14');g.fillStyle=gl;g.fill();
+ g.save();cabP();g.clip();g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.moveTo(-w*.27,bt);g.lineTo(-w*.1,rt);g.lineTo(-w*.03,rt);g.lineTo(-w*.2,bt);g.closePath();g.fill();g.restore();
+ g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=w*.007;g.beginPath();g.moveTo(-w*.44,bt+w*.012);g.lineTo(w*.44,bt+w*.012);g.stroke();
+ g.fillStyle=vg(g,bb-w*.05,bb,[[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.55)']]);rr(g,-w*.47,bb-w*.05,w*.94,w*.05,w*.02);g.fill();
+ if(!fr){
+  const on=o.br?'#ff2b2b':o.hl?'#e01c1c':'#9b1414';
+  if(o.br){g.shadowColor='#ff3030';g.shadowBlur=w*.08}
+  g.fillStyle=on;rr(g,-w*.4,bt+w*.035,w*.8,w*.028,w*.012);g.fill();g.shadowBlur=0;
+  g.fillStyle=(o.bk&&(o.L||o.hz))?'#ffb000':'#5c4208';rr(g,-w*.44,bt+w*.075,w*.08,w*.03,w*.01);g.fill();
+  g.fillStyle=(o.bk&&(o.R||o.hz))?'#ffb000':'#5c4208';rr(g,w*.36,bt+w*.075,w*.08,w*.03,w*.01);g.fill();
+  g.fillStyle='#0c0d10';rr(g,-w*.44,bb-w*.035,w*.88,w*.05,w*.012);g.fill();
+  [-.2,-.11,.11,.2].forEach(x=>{g.fillStyle='#2b2e35';g.beginPath();g.ellipse(w*x,bb-w*.005,w*.032,w*.024,0,0,TAU);g.fill();g.fillStyle='#c9d0da';g.beginPath();g.ellipse(w*x,bb-w*.005,w*.02,w*.014,0,0,TAU);g.fill()});
+  g.fillStyle='#101114';rr(g,-w*.42,-w*.5,w*.84,w*.035,w*.012);g.fill();
+  g.fillRect(-w*.25,-w*.47,w*.03,w*.09);g.fillRect(w*.22,-w*.47,w*.03,w*.09);
+ }else{
+  [-1,1].forEach(s=>{g.fillStyle=o.hl?'#fff7cc':'#e8edf2';if(o.hl){g.shadowColor='#fff3b0';g.shadowBlur=w*.05}
+   g.beginPath();g.moveTo(s*w*.46,bt+w*.03);g.lineTo(s*w*.2,bt+w*.05);g.lineTo(s*w*.2,bt+w*.065);g.lineTo(s*w*.44,bt+w*.06);g.closePath();g.fill();g.shadowBlur=0});
+  const gr=()=>{g.beginPath();g.ellipse(0,-w*.15,w*.17,w*.046,0,0,TAU)};
+  gr();g.fillStyle='#07080b';g.fill();gr();g.strokeStyle='#e4e9f0';g.lineWidth=w*.01;g.stroke();
+  g.save();g.font='italic 900 '+(w*.1).toFixed(1)+'px Georgia,"Times New Roman",serif';{const bw=g.measureText('Bengu').width;if(bw>w*.26)g.font='italic 900 '+(w*.1*w*.26/bw).toFixed(1)+'px Georgia,"Times New Roman",serif'}g.textAlign='center';g.textBaseline='middle';g.fillStyle='#FFB020';g.fillText('Bengu',0,-w*.15+w*.004);g.restore();
+  g.fillStyle='#101114';rr(g,-w*.44,bb-w*.02,w*.88,w*.03,w*.01);g.fill();
+  [-1,1].forEach(s=>{g.fillStyle='#0b0c0f';rr(g,s*w*.36-w*.07,bt+w*.075,w*.14,w*.03,w*.01);g.fill()});
+ }
+ g.restore();
+}
 function paintTruck(g,col,w,o){const fr=o.front,h=w*1.65;g.save();
  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(0,-w*.012,w*.62,w*.07,0,0,TAU);g.fill();
  g.fillStyle='#0b0b0d';[-.53,-.37,.23,.39].forEach(x=>{rr(g,w*x,-w*.3,w*.14,w*.3,w*.03);g.fill()});
@@ -20803,7 +20881,7 @@ function drawObj(s,o,nf){const pct=(o.z%SEG)/SEG;
  g.globalAlpha=1;if(c)g.restore()}
 const y_=v=>v;
 function pv(g,cx,by,s,v,o){const kd=v.k==='bus'?'bus':(v.k==='truck'||v.k==='trailer'||v.k==='bus')?'truck':v.k==='car'?'sedan':v.k,wd=v.w*s;g.save();g.translate(cx,by);g.rotate(o.st*.035);g.transform(1,0,o.sw*.05,1,0,0);
- paintCar(g,kd,v.col,wd,{front:0,br:o.br,hl:o.hl,L:o.L,R:o.R,hz:o.hz,bk:o.bk});g.restore()}
+ paintCar(g,kd,v.col,wd,{front:o.front?1:0,br:o.br,hl:o.hl,L:o.L,R:o.R,hz:o.hz,bk:o.bk});g.restore()}
 
 /* BENGU: interior da Cabine — painel digital (velocidade, piscas, luzes, combustível) e volante com os braços do condutor */
 function cabDash(g,v,o,tr){
@@ -20973,7 +21051,7 @@ function cockpit(g,v,o){const tr=(v.k==='truck'||v.k==='trailer'||v.k==='bus');
  cabDash(g,v,o,tr)}
 let G3=null,c3,R3,sc3,cam3,P3={},SL=[],PL=[],HM,SU,MNL,sunM,moonM,starP,mtG,cls=[],road3,rp,rc,skyU,TX={},CC={};
 if(!window.THREE){const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(e)}
-const XS=[-14,-1.4,-1.08,-1,-.93,-.9,-.66,-.4,-.015,.015,.4,.66,.9,.93,1,1.08,1.4,14],NQ=17,BK=90,EXT=1500,CP={hatch:[.32,.88],sedan:[.34,.8],suv:[.3,.9],van:[.22,.96],sport:[.4,.76],muscle:[.38,.74]};
+const XS=[-14,-1.4,-1.08,-1,-.93,-.9,-.66,-.4,-.015,.015,.4,.66,.9,.93,1,1.08,1.4,14],NQ=17,BK=90,EXT=1500,CP={hatch:[.32,.88],sedan:[.34,.8],suv:[.3,.9],van:[.22,.96],sport:[.4,.76],muscle:[.38,.74],hyper:[.36,.78]};
 const col=c=>CC[c]||(CC[c]=new THREE.Color(c));
 function cvt(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.x=-1;t.offset.x=1;return t}
 const M3=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o||{})),B3=(a,b,c,m,x,y,z)=>{const e=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);e.position.set(x||0,y||0,z||0);return e},Y3=(r,h,m,x,y,z)=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,10),m);e.position.set(x||0,y||0,z||0);return e},S3=(r,m,x,y,z)=>{const e=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),m);e.position.set(x||0,y||0,z||0);return e};
@@ -21131,6 +21209,14 @@ function mkCar(kd){if(kd==='bus')return mkBus();if(kd==='truck')return mkTruck()
  g.add(B(hb*1.45,H*.05,len*.01,tm,0,H*.36,T(1)+2),B(w*.2,H*.06,3,M3('#f4f4f4'),0,H*.26,T(1)+5));
  [-1,1].forEach(s=>{const im=s<0?il:ir;g.add(B(w*.21,H*.09,len*.014,tm,s*hb*.5,H*.375,T(1)+4),B(w*.17,H*.045,len*.014,im,s*hb*.6,H*.285,T(1)+4),B(w*.09,H*.05,len*.014,rv,s*hb*.3,H*.215,T(1)+4),B(w*.08,H*.04,len*.012,im,s*hb*.8,H*fh*.55,T(0)-4))});
  if(kd==='sport'){g.add(B(w*.7,H*.025,len*.04,bm,0,H*(rh+.005),T(.955)))}
+ if(kd==='hyper'){g.add(B(w*.84,H*.035,len*.045,dk,0,H*(rh+.03),T(.95)),B(w*.03,H*.1,len*.03,dk,-w*.26,H*(rh-.02),T(.95)),B(w*.03,H*.1,len*.03,dk,w*.26,H*(rh-.02),T(.95)));
+ const bcv=document.createElement('canvas');bcv.width=512;bcv.height=160;const bcx=bcv.getContext('2d');bcx.translate(512,0);bcx.scale(-1,1);
+ bcx.fillStyle='#07080b';bcx.beginPath();bcx.ellipse(256,80,250,66,0,0,TAU);bcx.fill();
+ bcx.lineWidth=14;bcx.strokeStyle='#e4e9f0';bcx.beginPath();bcx.ellipse(256,80,250,66,0,0,TAU);bcx.stroke();
+ bcx.fillStyle='#FFB020';bcx.font='italic 900 92px Georgia,"Times New Roman",serif';bcx.textAlign='center';bcx.textBaseline='middle';bcx.fillText('Bengu',256,86);
+ const btx=new THREE.CanvasTexture(bcv),bmat=new THREE.MeshBasicMaterial({map:btx,transparent:true,side:THREE.DoubleSide});
+ const bdg=new THREE.Mesh(new THREE.PlaneGeometry(w*.44,w*.1375),bmat);bdg.position.set(0,H*.27,T(0)-2.2);bdg.rotation.y=Math.PI;g.add(bdg);
+ [-1,1].forEach(s=>{const sd=new THREE.Mesh(new THREE.PlaneGeometry(w*.42,w*.131),bmat);sd.position.set(s*(hb+2),H*.3,T(.42));sd.rotation.y=s*Math.PI/2;g.add(sd)})}
  if(kd==='muscle')g.add(B(w*.26,H*.05,len*.12,dk,0,H*(fh+.065),T(.22)));
  const ch=M3('#c9ced4',{metalness:.95,roughness:.15,envMap:E}),pil=(a,b,t)=>{const A=new THREE.Vector3(...a),V=new THREE.Vector3(...b),m=new THREE.Mesh(new THREE.BoxGeometry(t,t,A.distanceTo(V)),bm);m.position.copy(A).add(V).multiplyScalar(.5);m.lookAt(V);return m};
  [-1,1].forEach(s=>g.add(B(w*.006,H*.014,len*(tb-ta+.06),ch,s*(hb+1),H*(fh+.04),T((ta+tb)/2)),B(w*.004,H*.016,len*.03,ch,s*(hb+3),H*(fh-.04),T(ta+.1)),B(w*.07,H*.03,len*.01,hl,s*hb*.6,H*.2,T(0)-3),B(w*.01,H*.04,len*.5,dk,s*(hb-w*.005),H*.16,T(.5))));
@@ -21639,12 +21725,12 @@ function upd(dt){T+=dt;if(!!Hd.hn!==!!hornF){hornF=Hd.hn?1:0;if(hornF)hornStart(
  const v=V[S.veh],mxs=v.max*(S.dif==='easy'?.9:1)*DFC[Math.min(cd,6)],sg=segs[Math.floor((pos+PZ)/SEG)%N],br=Hd.br||K.dn,gas=S.acc==='auto'?1:(Hd.gas||K.up);inv-=dt;
  const bE=x>0?(sg.bay||0):0,off=Math.abs(x)>(sg.j?4.9:1.05+bE);let cap=sg.m&&v.k!=='suv'?Math.min(mxs*.55,4000):mxs;if(off)cap=Math.min(cap,mxs*.3);
  abk=0;if(d.as>.9)for(const o of objs){if(o.t!=='c'||o.on)continue;const dz=((o.z-(pos+PZ)+L*1.5)%L)-L/2;if(dz>0&&dz<2600&&Math.abs(o.off-x)<.45&&spd>o.v){cap=Math.min(cap,Math.max(o.v,0));abk=1;break}}
- if(rev){const cR=1000;if(spd>0)spd=Math.max(0,spd-mxs/3*dt);else if(gas&&!br)spd=Math.max(-cR,spd-mxs/v.acc*1.3*dt);else if(br)spd=Math.min(0,spd+mxs/3.2*dt);else spd=Math.min(0,spd+mxs/20*dt);if(off)spd=Math.max(spd,-cR*.4);revT+=dt;if(spd<-80&&revT>.8){revT=0;beep(880,.1)}}else{const slp=cl((sg.y-sg.y1)/SEG,-.9,.9),rr=Math.max(0,spd)/mxs;let ga=-slp*mxs*.45;if(br&&ga>0)ga*=.18;const hv=(v.k==='truck'||v.k==='trailer'||v.k==='bus'),uc=hv?3000:(v.k==='sport'?17500:9000),hcp=hillCap(slp),stp=slp>.2;if(stp&&!stpF&&T-stpT>20){stpT=T;toast(hv?'⛰ Subida muito inclinada — o camião sobe devagar':'⛰ Subida muito inclinada — o motor perde velocidade',2400)}stpF=stp;
+ if(rev){const cR=1000;if(spd>0)spd=Math.max(0,spd-mxs/3*dt);else if(gas&&!br)spd=Math.max(-cR,spd-mxs/v.acc*1.3*dt);else if(br)spd=Math.min(0,spd+mxs/3.2*dt);else spd=Math.min(0,spd+mxs/20*dt);if(off)spd=Math.max(spd,-cR*.4);revT+=dt;if(spd<-80&&revT>.8){revT=0;beep(880,.1)}}else{const slp=cl((sg.y-sg.y1)/SEG,-.9,.9),rr=Math.max(0,spd)/mxs;let ga=-slp*mxs*.45;if(br&&ga>0)ga*=.18;const hv=(v.k==='truck'||v.k==='trailer'||v.k==='bus'),uc=hv?3000:(v.k==='hyper'?30000:v.k==='sport'?17500:9000),hcp=hillCap(slp),stp=slp>.2;if(stp&&!stpF&&T-stpT>20){stpT=T;toast(hv?'⛰ Subida muito inclinada — o camião sobe devagar':'⛰ Subida muito inclinada — o motor perde velocidade',2400)}stpF=stp;
  const man=S.acc!=='auto',gnn=gN(),gc=mxs*gear/gnn,gl=gear>1?mxs*(gear-1)/gnn*.55:0;if(man&&gas&&!br&&gear===0&&T-gT>3){gT=T;toast('N · ponto morto — toca em ▲ para engrenar a 1ª marcha',2000)}else if(man&&gas&&!br&&gear>0&&spd>=gc*.97&&gear<gnn&&T-gT>2.5){gT=T;toast('⬆ Sobe de marcha ('+(gear+1)+'ª)',1200)}
  if(gas&&!br&&!(man&&gear===0)){const ea=mxs/v.acc*(1.05-.5*rr)*(v.k==='suv'&&!sg.m?.7:1)*(man?(spd>=gc?0:Math.pow(gnn/gear,.55)*(spd<gl?.3:1)):1);if(ga<0&&(rr<.12||spd<uc))ga=Math.max(ga,-ea*.7);spd+=(ea+ga)*dt}
  else{const dr=mxs/28*(1+2*Math.abs(spd)/mxs);if(Math.abs(spd)<dr*dt+1){if(Math.abs(ga)>dr)spd+=Math.sign(ga)*(Math.abs(ga)-dr)*dt;else spd=0}else spd+=(ga-Math.sign(spd)*dr)*dt}
  bkP=br?Math.max(.22,Math.min(1,bkP+dt*2.2)):Math.max(0,bkP-dt*6);if(br){const hvk=(v.k==='truck'||v.k==='trailer'||v.k==='bus')?.72:1,bk=mxs*hvk/(6.4*(1+.45*rn))*bkP*dt;spd=spd>0?Math.max(0,spd-bk):Math.min(0,spd+bk);if(spd>mxs*.6&&bkP>.8)vib(25)}
- if(off&&spd>0)spd-=mxs/4*dt;let hc2=hcp;if(slp>=-.08&&v.k!=='sport'&&!(v.k==='suv'&&sg.m))hc2=Math.min(hc2,FLAT_CAP);if(slp>.04){if(cd>=6)hc2=0;else if(cd===5)hc2=250;else if(cd===4)hc2=500}if(fuel<=0)cap=0;const cp2=Math.min(cap,hc2);if(spd>cp2)spd=Math.max(cp2,spd-mxs*.5*dt);if(slp>.015&&spd>uc)spd=Math.max(uc,spd-mxs*.3*dt);if(man&&gear>0&&spd>gc)spd=Math.max(gc,spd-mxs*.18*dt*(1+(spd-gc)/mxs*3));spd=Math.max(-900,spd)}
+ if(off&&spd>0)spd-=mxs/4*dt;let hc2=hcp;if(v.k==='hyper'){if(slp>=-.08)hc2=Math.min(hc2,HYPER_FLAT)}else if(slp>=-.08&&v.k!=='sport'&&!(v.k==='suv'&&sg.m))hc2=Math.min(hc2,FLAT_CAP);if(slp>.04){if(cd>=6)hc2=0;else if(cd===5)hc2=250;else if(cd===4)hc2=500}if(fuel<=0)cap=0;const cp2=Math.min(cap,hc2);if(spd>cp2)spd=Math.max(cp2,spd-mxs*.5*dt);if(slp>.015&&spd>uc)spd=Math.max(uc,spd-mxs*.3*dt);if(man&&gear>0&&spd>gc)spd=Math.max(gc,spd-mxs*.18*dt*(1+(spd-gc)/mxs*3));spd=Math.max(-900,spd)}
  let tg=K.r-K.l+(Hd.R||0)-(Hd.L||0);if(S.ctl==='volante')tg+=wa/60;if(S.ctl==='tilt')tg+=tilt;tg=-tg;tg=cl(tg,-1,1)/(1+2.5*Math.abs(pYw));sv+=(tg-sv)*Math.min(1,dt*6);
  const r=Math.abs(spd)/mxs;x+=sv*dt*1.5*v.steer*Math.min(1,Math.abs(spd)/700)*(1-.25*r)*(1-.15*rn);x-=dt*.22*r*r*sg.c;if(sg.m)x+=Math.sin(T*5.3+pos*.001)*dt*.3*r;
  {const hiS=cl((r-.88)/.12,0,1);if(hiS>0){x+=(Math.sin(T*8.3+pos*.0011)*.32+Math.sin(T*3.1)*.12)*dt*hiS;sv+=Math.sin(T*11.7)*dt*.9*hiS;vibT-=dt;if(vibT<=0&&r>.96){vibT=.45;vib(14)}}}
@@ -21691,7 +21777,7 @@ function snd(){if(ac||S.snd!=='1')return;try{ac=new(window.AudioContext||window.
 function engine(r,v,gas,off,mud,dt){const t=ac.currentTime,tk=(v.k==='truck'||v.k==='trailer'||v.k==='bus'),TP=tk?[.12,.22,.34,.5,.7,1]:[.16,.28,.42,.58,.78,1];
  let rp=r/TP[gG-1];if(rp>.94&&gG<6){gG++;shT=.2}else if(rp<.4&&gG>1){gG--;shT=.1}
  rp=cl(r/TP[gG-1],.25,1);shT=Math.max(0,shT-dt);rpmS+=(rp-rpmS)*Math.min(1,dt*(shT>0?11:20));
- const rpm=rpmS*(gas?1:.9),f=(tk?22:v.k==='sport'||v.k==='muscle'?30:26)+rpm*(tk?50:110),mul=shT>0?.6:1;
+ const rpm=rpmS*(gas?1:.9),f=(tk?22:v.k==='hyper'?24:v.k==='sport'||v.k==='muscle'?30:26)+rpm*(tk?50:v.k==='hyper'?56:110),mul=shT>0?.6:1;
  osc.frequency.setTargetAtTime(f,t,.04);o2.frequency.setTargetAtTime(f*1.012,t,.04);o3.frequency.setTargetAtTime(f*.5,t,.04);lf.frequency.setTargetAtTime(f*.5,t,.04);
  fl.frequency.setTargetAtTime(220+rpm*1100+(gas?450:0),t,.06);gn.gain.setTargetAtTime(S.snd==='1'?(.05+rpm*.04+(gas?.03:0))*mul:0,t,.05);
  ng.gain.setTargetAtTime(S.snd==='1'?r*.08+(off?.07:0)+(mud?.05:0):0,t,.1);nfl.frequency.setTargetAtTime(500+r*2200,t,.1)}
@@ -21702,7 +21788,7 @@ function placeThings(){coins.length=0;stns.length=0;const bus=V[S.veh].k==='bus'
   if(k<0){k=i;while(k<i+40&&(segs[k].j||segs[k].m||Math.abs((segs[k].y-segs[k].y1)/SEG)>.05))k++}
   mkBay(k,BAYS);stns.push({z:k*SEG+SEG/2,w:0})}}
 /* ---------- UI ---------- */
-var gear=0,gT=0;const GNUM={sport:8,muscle:6,suv:5,car:5,truck:6,trailer:6,bus:6},gN=()=>GNUM[V[S.veh].k]||5;/* BENGU: caixa manual — o carro mais rápido (Supercarro) tem 8 marchas, os outros 5 ou 6; cada marcha limita a velocidade (n-ésima parte do máximo) e as baixas aceleram mais */
+var gear=0,gT=0;const GNUM={hyper:12,sport:8,muscle:6,suv:5,car:5,truck:6,trailer:6,bus:6},gN=()=>GNUM[V[S.veh].k]||5;/* BENGU: caixa manual — o carro mais rápido (Supercarro) tem 8 marchas, os outros 5 ou 6; cada marcha limita a velocidade (n-ésima parte do máximo) e as baixas aceleram mais */
 function gUi(){const n=gN();gear=Math.min(gear,n);const a=$('#ev_gv'),b=$('#ev_gr');const lb=gear===0?'N':gear;if(a)a.textContent=gear===0?'N':gear+'/'+n;if(b)b.textContent='M'+(gear===0?'N':gear+'/'+n)}
 function gShift(d){if(S.acc==='auto'||st!=='play'||rev)return;const n=gN(),g=cl(gear+d,0,n);if(g===gear){toast(d>0?'Já estás na marcha mais alta ('+n+'ª)':'Já estás em ponto morto (N)',900);return}gear=g;gUi();beep(d>0?420:300,.05)}
 let hudT=0,whd=0,tiltOK=false,tcT=0,wl=null,seen=0;
@@ -21726,8 +21812,10 @@ function ui(){{const b=$('#ev_rv');if(b)b.classList.toggle('on',!!rev)}$('#ev_wh
  const auto=S.acc==='auto';$('#ev_ped').classList.toggle('auto',auto);root.querySelector('[data-h=gas]').style.display=auto?'none':'';{const gs=$('#ev_gs'),gr=$('#ev_gr');if(gs)gs.style.display=auto?'none':'flex';if(gr)gr.style.display=auto?'none':'inline';gUi()};
  try{if(typeof board==='function')board('corrida',$('#ev_best'));else $('#ev_best').textContent='🏆 O teu melhor: '+(getBest()||'ainda sem pontuação')}catch(e){}
  $('#ev_iL').classList.toggle('on',!!ind.L);$('#ev_iR').classList.toggle('on',!!ind.R);$('#ev_hz').classList.toggle('on',!!ind.hz);$('#ev_wp').classList.toggle('on',!!wipOn);$('#ev_lt').classList.toggle('on',lm>0);$('#ev_lt').textContent=lm===2?'🔦':'💡'}
-function cards(){const c=$('#ev_cards'),pl0=c.scrollLeft;c.innerHTML='';Object.entries(V).forEach(([k,v])=>{const d=document.createElement('div');d.className='card'+(S.veh===k?' sel':'');const cv=document.createElement('canvas');cv.width=240;cv.height=170;const g=cv.getContext('2d');g.fillStyle='#161a44';g.fillRect(0,0,240,170);pv(g,120,160,(v.k==='truck'||v.k==='trailer'||v.k==='bus')?84:130,v,{st:0,sw:0,br:0,hl:1,bk:0});d.appendChild(cv);d.insertAdjacentHTML('beforeend','<b>'+v.n+'</b><small>'+v.d+'</small>');d.onclick=()=>{S.veh=k;sv_();cards()};c.appendChild(d)});const se=c.querySelector('.sel');c.scrollLeft=pl0||(se?se.offsetLeft-c.clientWidth/2+se.offsetWidth/2:0);const gb=$('#ev_gb');if(gb&&V[S.veh])gb.textContent='🚘 Garagem · '+V[S.veh].n;cols();gl_();try{gUi()}catch(e){}}
-function gSel(d){const ks=Object.keys(V),i=ks.indexOf(S.veh);S.veh=ks[(i+d+ks.length)%ks.length];gSl=d*2600;sv_();cards()}
+function bgVerified(){try{var t=JSON.parse(localStorage.getItem("sb-cnpkgauzhoyzlhtcexiv-auth-token")),id=t&&t.user&&t.user.id;return !!id&&(window.__bgBadge||{})[id]==="v"}catch(e){return false}}
+function vipLocked(k){return !!(V[k]&&V[k].vip)&&!bgVerified()}
+function cards(){const c=$('#ev_cards'),pl0=c.scrollLeft;c.innerHTML='';Object.entries(V).forEach(([k,v])=>{const d=document.createElement('div');d.className='card'+(S.veh===k?' sel':'');const cv=document.createElement('canvas');cv.width=240;cv.height=170;const g=cv.getContext('2d');g.fillStyle='#161a44';g.fillRect(0,0,240,170);pv(g,120,160,(v.k==='truck'||v.k==='trailer'||v.k==='bus')?84:130,v,{st:0,sw:0,br:0,hl:1,bk:0,front:v.k==='hyper'?1:0});d.appendChild(cv);d.style.position='relative';d.insertAdjacentHTML('beforeend','<b>'+v.n+'</b><small>'+v.d+'</small>');if(vipLocked(k)){d.style.opacity='.72';d.insertAdjacentHTML('beforeend','<i style="position:absolute;top:4px;right:6px;font-style:normal;font-size:13px;background:#000a;border-radius:8px;padding:1px 5px">🔒</i>')}d.onclick=()=>{if(vipLocked(k)){toast('🔒 Só para contas com selo de verificação ✅',2600);return}S.veh=k;sv_();cards()};c.appendChild(d)});const se=c.querySelector('.sel');c.scrollLeft=pl0||(se?se.offsetLeft-c.clientWidth/2+se.offsetWidth/2:0);const gb=$('#ev_gb');if(gb&&V[S.veh])gb.textContent='🚘 Garagem · '+V[S.veh].n;cols();gl_();try{gUi()}catch(e){}}
+function gSel(d){const ks=Object.keys(V),n=ks.length;let i=ks.indexOf(S.veh),t=0;do{i=(i+d+n)%n;t++}while(vipLocked(ks[i])&&t<=n);if(vipLocked(ks[i])){toast('🔒 Só para contas com selo de verificação ✅',2600);return}S.veh=ks[i];gSl=d*2600;sv_();cards()}
 function gl_(){const t=$('#ev_gt');if(!t)return;const ks=Object.keys(V),v=V[S.veh];t.innerHTML='<b>'+v.n+'</b><small>'+v.d+'</small><i>'+ks.map(k=>k===S.veh?'●':'○').join(' ')+'</i>'}
 function setCol(h,live){V[S.veh].col=h;(S.vc=S.vc||{})[S.veh]=h;sv_();if(!live)cards()}
 function cols(){const c=$('#ev_cols');if(!c)return;c.innerHTML='';const v=V[S.veh],cu=(v.col||'').toLowerCase();['#f1f3f6','#d4141c','#e8710a','#f2b705','#2a9d8f','#1e78d8','#33403a','#9b5de5','#f15bb5','#111318','#8d99ae','#7b3f00'].forEach(h=>{const b=document.createElement('button');b.className='sw'+(cu===h?' on':'');b.style.background=h;b.setAttribute('aria-label','Cor '+h);b.onclick=()=>setCol(h);c.appendChild(b)});const i=document.createElement('input');i.type='color';i.value=/^#[0-9a-f]{6}$/i.test(cu)?cu:'#ffffff';i.setAttribute('aria-label','Outra cor');i.oninput=()=>setCol(i.value,1);i.onchange=()=>setCol(i.value);c.appendChild(i)}
@@ -21758,7 +21846,7 @@ on('deviceorientation',e=>{if(mOK||e.beta==null)return;tiltOK=true;const a=force
 function askMotion(){try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}}
 function goFS(){const e=document.documentElement,r=e.requestFullscreen||e.webkitRequestFullscreen;let p;const lk=()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(x){}};try{if(r&&!document.fullscreenElement){p=r.call(e);didFS=true}}catch(x){}if(p&&p.then)p.then(lk).catch(lk);else lk()}
 
-$('#ev_play').onclick=async()=>{goFS();snd();askMotion();if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+$('#ev_play').onclick=async()=>{goFS();snd();if(vipLocked(S.veh)){S.veh='sport';sv_();cards();toast('🔒 Bengu Hyper: só com selo de verificação ✅',2600);return}askMotion();if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
  try{if(navigator.wakeLock&&!wl)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})}catch(e){}
  neu=raw;phi0=phi;sm=0;tcT=0;reset();st='play';$('#ev_menu').classList.remove('on');ui();
  if(!tlT)tlT=setTimeout(()=>{tlDone=1;ui()},10000);
@@ -23408,6 +23496,14 @@ document.addEventListener("play",function(e){
 document.addEventListener("pause",function(e){if(e.target===dv)stopDub()},true);
 document.addEventListener("seeking",function(e){if(e.target===dv){SY.cancel();said=-1}},true);
 setInterval(tick,300);
+})();
+</script>
+<script>/* BENGU: publicações sem descarga — o gravador de voz fica bloqueado enquanto um destes vídeos toca; quando a app sai do primeiro plano (início de gravação de ecrã) o conteúdo protegido fica escondido */
+(function(){
+window.__bgNoDlPlaying=new Set();
+window.bgRecBlocked=function(){return window.__bgNoDlPlaying.size>0};
+window.bgRecNotice=function(){var d=document.createElement("div");d.textContent="🔒 Não é possível gravar voz com um vídeo protegido a tocar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:100030;padding:12px 14px;border-radius:12px;background:#12183A;color:#fff;font:600 14px system-ui,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.45)";document.body.append(d);setTimeout(function(){d.remove()},2600)};
+document.addEventListener("visibilitychange",function(){var c=document.documentElement.classList;if(document.visibilityState==="hidden")c.add("bg-shield");else c.remove("bg-shield")});
 })();
 </script>
 </body>

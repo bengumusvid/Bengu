@@ -13616,6 +13616,7 @@ function lx({
               ["verificacao", "✅", BG_L("Verifications", "Verificações")],
               ["visitas", "👁", BG_L("Visits", "Visitas")],
               ["agendadas", "⏰", BG_L("Schedules", "Agendas")],
+              ["cofre", "🔒", BG_L("Private space", "Espaço privado")],
               ...((window.__bgAdm === !0 || (() => { try { return localStorage.getItem("bg_adm") === "1"; } catch (e) { return !1; } })())
                 ? [["selos", "🏅", "Selos"], ["adm", "⚙️", "Admin"]]
                 : []),
@@ -18414,15 +18415,15 @@ function open(start){
  close();ov=el("div","position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center");
  var c=el("div","background:#14163a;color:#fff;border-radius:16px 16px 0 0;width:100%;max-width:520px;height:88vh;display:flex;flex-direction:column;box-sizing:border-box;font-family:inherit"),
   top=el("div","display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding:12px 12px 6px"),body=el("div","flex:1;min-height:0;overflow:auto;padding:8px 14px 14px"),
-  ALLT=[["jogos","🎮 Jogos"],["premium","⭐ Premium"],["verificacao","✅ Verificação"],["visitas","👁 Visitas"],["agendadas","⏰ Agendadas"],["selos","🏅 Selos"],["adm","⚙️ Admin"]],
+  ALLT=[["jogos","🎮 Jogos"],["premium","⭐ Premium"],["verificacao","✅ Verificação"],["visitas","👁 Visitas"],["agendadas","⏰ Agendadas"],["cofre","🔒 Espaço privado"],["selos","🏅 Selos"],["adm","⚙️ Admin"]],
   /* BENGU 4.56: Premium, Verificação, Visitas e Agendadas já não aparecem aqui; abrem-se só pelas Definições */
-  tabs=(["premium","verificacao","visitas","agendadas","selos","adm"].indexOf(start)>=0?ALLT.filter(function(t){return t[0]===start}):(window.BG_IA_ON?[["ia","🤖 IA"]]:[]).concat([ALLT[0]]));
+  tabs=(["premium","verificacao","visitas","agendadas","cofre","selos","adm"].indexOf(start)>=0?ALLT.filter(function(t){return t[0]===start}):(window.BG_IA_ON?[["ia","🤖 IA"]]:[]).concat([ALLT[0]]));
  var bs={},tw=el("div","min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;justify-content:center"),bk=el("div","justify-self:start");window.__bgBk=bk;tabs.forEach(function(t){var b=el("button","border:0;border-radius:16px;padding:7px 11px;font-weight:700;font-size:13px;background:#2a2f66;color:#fff;flex-shrink:0;white-space:nowrap","");(function(){var m=String(t[1]).split(" ");window.bgLb(b,m[0],m.slice(1).join(" ")||m[0])})();b.onclick=function(){show(t[0])};bs[t[0]]=b;tw.append(b)});top.append(bk,tw);
  var x=el("button",BTN,"");window.bgLb(x,"✕","Fechar");x.style.flexShrink="0";x.style.justifySelf="end";x.onclick=close;top.append(x);
  c.append(top,body);ov.append(c);ov.onclick=function(e){if(e.target===ov)close()};document.body.append(ov);
  function show(k){Object.keys(bs).forEach(function(z){bs[z].style.background=z===k?"#f5b400":"#2a2f66";bs[z].style.color=z===k?"#14163a":"#fff"});try{bs[k].scrollIntoView({inline:"center",block:"nearest"})}catch(e){}body.replaceChildren();
-  if(k==="ia")viewAI(body);else if(k==="jogos")viewGames(body);else if(k==="premium")viewPremium(body);else if(k==="verificacao")viewVerify(body);else if(k==="visitas")viewVisitors(body);else if(k==="agendadas")viewScheduled(body);else if(k==="selos")viewBadges(body);else viewAdmin(body)}
- show(window.BG_IA_ON?(start||"ia"):(["adm","premium","selos","verificacao","visitas","agendadas"].indexOf(start)>=0?start:"jogos"))}
+  if(k==="ia")viewAI(body);else if(k==="jogos")viewGames(body);else if(k==="premium")viewPremium(body);else if(k==="verificacao")viewVerify(body);else if(k==="visitas")viewVisitors(body);else if(k==="agendadas")viewScheduled(body);else if(k==="cofre")viewVault(body);else if(k==="selos")viewBadges(body);else viewAdmin(body)}
+ show(window.BG_IA_ON?(start||"ia"):(["adm","premium","selos","verificacao","visitas","agendadas","cofre"].indexOf(start)>=0?start:"jogos"))}
 /* ---------- IA ---------- */
 function viewAI(b){
  b.append(el("p","font-size:12px;opacity:.7;margin:0 0 8px","O que escreveres aqui é enviado à IA (Claude) para responder. Não escrevas dados pessoais nem palavras-passe. A conversa não fica guardada."));
@@ -22409,6 +22410,48 @@ function viewScheduled(b){
     rest("posts?id=eq."+encodeURIComponent(r.id),"DELETE",null,{Prefer:"return=minimal"}).then(function(){var ps=mediaPaths(r.media);if(ps.length)fetch(U+"/storage/v1/object/media",{method:"DELETE",headers:hd(),body:JSON.stringify({prefixes:ps})}).catch(function(){});toast("Agendamento cancelado");card.remove();if(!box.children.length)box.append(el("p","opacity:.8","Não tens publicações agendadas."))}).catch(function(){bc.disabled=false;toast("Não foi possível cancelar")})};
    card.append(bc);box.append(card)})
  }).catch(function(){box.replaceChildren(el("p","opacity:.85","Não foi possível carregar as agendadas."))})}
+
+/* ---------- BENGU: Espaço privado (ficheiros só do próprio utilizador) ---------- */
+function viewVault(b){
+ var BK="cofre",SB=U+"/storage/v1",MAXMB=50;
+ function sh(extra){var o={apikey:K,Authorization:"Bearer "+tok()};if(extra)for(var k in extra)o[k]=extra[k];return o}
+ function shown(n){return String(n).replace(/^\d{10,}-/,"")}
+ function sz(n){return n>1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round((n||0)/1024))+" KB"}
+ function ico(n){var e=(String(n).split(".").pop()||"").toLowerCase();return/^(jpg|jpeg|png|gif|webp|heic)$/.test(e)?"🖼":/^(mp4|mov|webm|mkv)$/.test(e)?"🎬":/^(mp3|m4a|wav|ogg|aac)$/.test(e)?"🎵":e==="pdf"?"📕":/^(doc|docx|txt|rtf)$/.test(e)?"📄":/^(xls|xlsx|csv)$/.test(e)?"📊":/^(zip|rar|7z)$/.test(e)?"🗜":"📎"}
+ function sign(p){return fetch(SB+"/object/sign/"+BK+"/"+p,{method:"POST",headers:hd(),body:JSON.stringify({expiresIn:300})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.signedURL)throw new Error("sign");return SB+j.signedURL})})}
+ b.append(el("h3","margin:4px 0","🔒 Espaço privado"),el("p","font-size:12px;opacity:.75;margin:0 0 10px","Guarda aqui os teus ficheiros (fotos, vídeos, documentos). Só tu consegues vê-los: não aparecem no teu perfil nem a mais ninguém. Máximo "+MAXMB+" MB por ficheiro."));
+ if(!me()){b.append(el("p","opacity:.85","Inicia sessão para usar o espaço privado."));return}
+ var inp=el("input","display:none");inp.type="file";inp.multiple=true;
+ var up=el("button",BTN+";margin-bottom:10px","➕ Adicionar ficheiros"),st=el("p","font-size:12px;opacity:.8;margin:0 0 8px"),box=el("div");
+ up.onclick=function(){inp.click()};b.append(inp,up,st,box);
+ function load(){
+  if(offNow()){box.replaceChildren(el("p","opacity:.85","Precisas de internet para ver o espaço privado."));return}
+  box.replaceChildren(el("p","opacity:.7","A carregar…"));
+  fetch(SB+"/object/list/"+BK,{method:"POST",headers:hd(),body:JSON.stringify({prefix:me()+"/",limit:200,offset:0,sortBy:{column:"created_at",order:"desc"}})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error("list");return j})}).then(function(rows){
+   rows=(rows||[]).filter(function(x){return x&&x.name&&x.id});box.replaceChildren();
+   var tot=0;rows.forEach(function(x){tot+=(x.metadata&&x.metadata.size)||0});st.textContent=rows.length?(rows.length+" ficheiro(s) · "+sz(tot)):"";
+   if(!rows.length){box.append(el("p","opacity:.8","Ainda não tens ficheiros guardados."));return}
+   rows.forEach(function(x){
+    var p=me()+"/"+x.name,card=el("div","display:flex;align-items:center;gap:8px;background:#1b1f48;border-radius:12px;padding:10px;margin:6px 0");
+    var nm=el("div","flex:1;min-width:0;font-size:14px;word-break:break-word",ico(x.name)+"  "+shown(x.name)),meta=el("div","font-size:11px;opacity:.65;margin-top:2px",sz(x.metadata&&x.metadata.size));
+    var left=el("div","flex:1;min-width:0");left.append(nm,meta);
+    var op=el("button",BTN+";padding:7px 10px;font-size:13px","Abrir"),dl=el("button","border:0;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700;background:#c62828;color:#fff","🗑");
+    op.onclick=function(){op.disabled=true;sign(p).then(function(u){op.disabled=false;window.open(u,"_blank")}).catch(function(){op.disabled=false;alert("Não foi possível abrir o ficheiro.")})};
+    dl.onclick=function(){if(!confirm("Apagar «"+shown(x.name)+"»? Não é possível recuperar."))return;dl.disabled=true;
+     fetch(SB+"/object/"+BK+"/"+p,{method:"DELETE",headers:sh()}).then(function(r){if(!r.ok)throw new Error("del");card.remove();if(!box.children.length)box.append(el("p","opacity:.8","Ainda não tens ficheiros guardados."))}).catch(function(){dl.disabled=false;alert("Não foi possível apagar.")})};
+    card.append(left,op,dl);box.append(card)})
+  }).catch(function(){box.replaceChildren(el("p","opacity:.85","Não foi possível carregar os ficheiros."))})}
+ inp.onchange=function(){
+  var fs=[].slice.call(inp.files||[]);inp.value="";if(!fs.length)return;if(offNow()){alert("Precisas de internet para enviar ficheiros.");return}
+  up.disabled=true;var i=0,ok=0;
+  (function next(){
+   if(i>=fs.length){up.disabled=false;up.textContent="➕ Adicionar ficheiros";if(ok<fs.length)alert("Alguns ficheiros não foram enviados (ficheiro grande demais ou sem ligação).");load();return}
+   var f=fs[i++];up.textContent="A enviar "+i+"/"+fs.length+"…";
+   if(f.size>MAXMB*1048576){return next()}
+   var safe=String(f.name).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"_").slice(-80)||"ficheiro",p=me()+"/"+Date.now()+"-"+safe;
+   fetch(SB+"/object/"+BK+"/"+p,{method:"POST",headers:sh({"Content-Type":f.type||"application/octet-stream","x-upsert":"false"}),body:f}).then(function(r){if(r.ok)ok++;next()}).catch(function(){next()})
+  })()};
+ load()}
 
 /* botão flutuante */
 function fab(){var f=document.getElementById("bg-ia-fab");if(!tok()){if(f)f.remove();return}if(f)return;

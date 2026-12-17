@@ -2546,11 +2546,13 @@ function pageForm(p){var edit=!!p;setTitle(edit?"Editar página":"Criar página"
     return edit?api("bengu_pages?id=eq."+p.id,"PATCH",o):api("bengu_pages","POST",Object.assign({owner_id:uid()},o))}).then(function(r){
      if(edit){stack.pop();refresh()}else{stack.pop();go(function(){pageView(r[0].id)})}}).catch(function(e){go2.disabled=false;go2.textContent=edit?"Guardar":"Criar página";fail(e)})});
  var sl=el("label","display:flex;gap:10px;align-items:center;margin:8px 0;font-size:14px");sl.append(so,el("span","","Mostrar ao público o nome de quem gere a página"));body.append(n,c,d,ph.el,sl,go2)}
+function bgSerOrder(list,txt,grp){var R=/^📺 (.+?) · Ep\. (\d+)/,g={};list.forEach(function(x,i){var m=R.exec(String(txt(x)||"").trim());if(!m)return;var k=m[1].trim().toLowerCase()+"|"+(grp?grp(x):"");(g[k]=g[k]||[]).push({i:i,ep:+m[2],x:x})});var out=list.slice();Object.keys(g).forEach(function(k){var a=g[k];if(a.length<2)return;var slots=a.map(function(o){return o.i}).sort(function(p,q){return p-q});a.slice().sort(function(p,q){return p.ep-q.ep||p.i-q.i}).forEach(function(o,j){out[slots[j]]=o.x})});return out}
+window.bgSerOrder=bgSerOrder;
 function pageView(id){setTitle("Página");loading();var me=uid();
  Promise.all([api("bengu_pages?select=*,bengu_page_follows(count)&id=eq."+id),api("bengu_page_follows?select=page_id&page_id=eq."+id+"&user_id=eq."+me),api("bengu_page_posts?select=*&page_id=eq."+id+"&order=created_at.desc&limit=80")]).then(function(r){
   var p=r[0][0];if(!p){body.replaceChildren(el("p","","Esta página já não existe."));return}
   var follow=!!r[1].length,all=r[2],own=p.owner_id===me,canDel=own,tab=PT[id]||"posts";setTitle(p.name);
-  var posts=all.filter(function(x){return!x.is_reel}),reels=all.filter(function(x){return x.is_reel});
+  var posts=all.filter(function(x){return!x.is_reel}),reels=bgSerOrder(all.filter(function(x){return x.is_reel}),function(x){return x.body});
   return names([p.owner_id]).then(function(nm){
    body.replaceChildren();var hd=card(),top=el("div","display:flex;gap:12px;align-items:center");top.append(av(p.photo_url,p.name,72));
    var tx=el("div","flex:1;min-width:0");tx.append(el("div","font-size:19px;font-weight:800",p.name));if(p.category)tx.append(el("div","font-size:13px;color:"+C.acc,p.category));
@@ -4222,7 +4224,6 @@ window.bgVideoEditor = function (root, P) {
   /* ───────── gravação de voz ───────── */
   var recorder = null, recChunks = [], recStream = null, recT0 = 0;
   function recStart() {
-    if (window.bgRecBlocked && window.bgRecBlocked()) { window.bgRecNotice(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast("Este aparelho não permite gravar voz aqui."); return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
       recStream = st; recChunks = []; recorder = new MediaRecorder(st); recT0 = T; recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
@@ -4608,7 +4609,7 @@ function openFavs(){
  if(!o.e.length)body.append(mk("p","opacity:.65;margin:0",L("None yet. Tap ♡ on an episode.","Ainda nenhum. Toque em ♡ num episódio.")));
  o.e.forEach(function(x){row(x.n+" · Ep. "+x.e,function(){open(x.n,x.e,"play")},function(){toggleE(x.n,x.e)})});
  ov.append(top,body);document.body.append(ov)}
-function open(name,focusEp,mode){
+function open(name,focusEp,mode,who){
  close();
  ov=mk("div","position:fixed;inset:0;z-index:100003;background:#14163a;color:#fff;overflow:auto;-webkit-overflow-scrolling:touch;font-family:inherit");
  var top=mk("div","position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top,0px));background:#1c1f4a;border-bottom:1px solid #2c3068"),
@@ -4635,7 +4636,7 @@ function open(name,focusEp,mode){
   var ids=eps.map(function(x){return x.who}).filter(function(v,i,a){return v&&a.indexOf(v)===i});
   return(ids.length?get("profiles?select=id,name&id=in.("+ids.join(",")+")").catch(function(){return[]}):Promise.resolve([])).then(function(ps){
    var names={};ps.forEach(function(p){names[p.id]=p.name});
-   var me=uid(),cur=ids.indexOf(me)>=0?me:ids[0],onlyFav=false;
+   var me=uid(),cur=ids.indexOf(me)>=0?me:ids[0],onlyFav=false;if(who&&ids.indexOf(who)>=0)cur=who;
    if((ids.indexOf(me)<0||mode)&&focusEp){var f=eps.filter(function(x){return x.ep===focusEp})[0];if(f)cur=f.who}
    function draw(){
     body.replaceChildren();var all0=eps.filter(function(x){return x.who===cur}),list=onlyFav?all0.filter(function(x){return isFavE(name,x.ep)}):all0,vids=[],target=null;
@@ -11190,42 +11191,6 @@ function ex({ r: e, cardProps: t }) {
     [hz, setHz] = B.useState(!1),
     bgPl = Do(),
     d = t(e.post);
-  const [bgUi, bgSetUi] = B.useState(!0),
-    bgUiT = B.useRef(null),
-    bgFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  const bgShowUi = () => {
-    bgSetUi(!0);
-    clearTimeout(bgUiT.current);
-    if (bgFs()) bgUiT.current = setTimeout(() => bgSetUi(!1), 5000);
-  };
-  B.useEffect(() => {
-    const onFs = () => {
-      if (bgFs()) bgShowUi();
-      else { clearTimeout(bgUiT.current); bgSetUi(!0); }
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    document.addEventListener("webkitfullscreenchange", onFs);
-    return () => {
-      document.removeEventListener("fullscreenchange", onFs);
-      document.removeEventListener("webkitfullscreenchange", onFs);
-      clearTimeout(bgUiT.current);
-    };
-  }, []);
-  B.useEffect(() => {
-    const vb = r.current;
-    if (!vb || (e.post.allowDownload && (d.isMine || d.user.allowDl !== !1))) return;
-    const onP = () => window.__bgNoDlPlaying && window.__bgNoDlPlaying.add(vb);
-    const onS = () => window.__bgNoDlPlaying && window.__bgNoDlPlaying.delete(vb);
-    vb.addEventListener("play", onP);
-    vb.addEventListener("pause", onS);
-    vb.addEventListener("ended", onS);
-    return () => {
-      vb.removeEventListener("play", onP);
-      vb.removeEventListener("pause", onS);
-      vb.removeEventListener("ended", onS);
-      onS();
-    };
-  }, [e.post.id]);
   B.useEffect(() => {
     const g = n.current,
       b = r.current;
@@ -11277,10 +11242,9 @@ function ex({ r: e, cardProps: t }) {
   return u.jsxs("div", {
     ref: n,
     "data-nodl": v ? void 0 : "1",
-    className: "snap-start relative bg-black" + (bgUi || !bgFs() ? "" : " bg-ui-off"),
+    className: "snap-start relative bg-black",
     style: { height: "100%", minHeight: "100%", maxHeight: "100%", overflow: "hidden", scrollSnapStop: "always" },
     children: [
-      u.jsx("style", { children: ".bg-ov{transition:opacity .3s}.bg-ui-off .bg-ov{opacity:0!important;pointer-events:none!important}" }),
       u.jsx("video", {
         ref: r,
         src: e.item.url, poster: e.item.cover || undefined,
@@ -11295,7 +11259,7 @@ function ex({ r: e, cardProps: t }) {
         onEnded: w,
         className: "w-full h-full",
         style: { objectFit: "cover" },
-        onClick: () => { if (!bgUi && bgFs()) { bgShowUi(); return; } p(); bgShowUi(); },
+        onClick: p,
       }),
       l &&
         u.jsx("div", {
@@ -11311,7 +11275,7 @@ function ex({ r: e, cardProps: t }) {
       u.jsx("button", {
         onClick: () => o(!a),
         "aria-label": x("muteBtn"),
-        className: "absolute p-2 rounded-full bg-ov",
+        className: "absolute p-2 rounded-full",
         style: {
           top: 10,
           left: 10,
@@ -11321,7 +11285,7 @@ function ex({ r: e, cardProps: t }) {
         children: a ? u.jsx(I_, { size: 18 }) : u.jsx(O_, { size: 18 }),
       }),
       u.jsxs("div", {
-        className: "absolute left-0 bottom-0 right-16 p-4 text-white bg-ov",
+        className: "absolute left-0 bottom-0 right-16 p-4 text-white",
         style: { background: "linear-gradient(transparent, rgba(0,0,0,0.65))" },
         children: [
           u.jsxs("div", {
@@ -11368,12 +11332,12 @@ function ex({ r: e, cardProps: t }) {
       }),
       (d.isMine || d.user.showViews) &&
         u.jsxs("div", {
-          className: "absolute text-xs text-white bg-ov",
+          className: "absolute text-xs text-white",
           style: { top: 10, right: 10, padding: "5px 10px", borderRadius: 999, background: "rgba(0,0,0,.45)" },
           children: ["👀 ", Mt(e.post.views)],
         }),
       u.jsxs("div", {
-        className: "absolute flex flex-col items-center gap-2 bg-ov",
+        className: "absolute flex flex-col items-center gap-2",
         style: { right: 10, bottom: "calc(84px + env(safe-area-inset-bottom, 0px))" },
         children: [
           u.jsx("button", {
@@ -12676,8 +12640,7 @@ function Ad_({ onBack: e, say: t }) {
                 style: { ...card, cursor: "pointer", border: n === "Denúncias" && v > 0 ? "1px solid #e5484d" : "none" },
                 children: [
                   u.jsx("div", {
-                    className: "font-extrabold",
-                    style: { fontSize: Math.max(9, Math.min(20, Math.floor(115 / (v == null ? 1 : String(v).length)))) + "px", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", fontVariantNumeric: "tabular-nums" },
+                    className: "text-xl font-extrabold",
                     children: v == null ? "…" : v,
                   }),
                   u.jsx("div", {
@@ -13243,7 +13206,6 @@ function ox({ me: e, other: t, otherId: r, addUsers: n, onBack: s, say: i }) {
   };
   const toggleRec = async () => {
     if (rcOn) { rcR.current && rcR.current.stop(); return; }
-    if (window.bgRecBlocked && window.bgRecBlocked()) { window.bgRecNotice(); return; }
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: !0 });
       const mr = new MediaRecorder(st), ch = [];
@@ -15963,7 +15925,7 @@ function BgProfileTabs(p) {
     [shown, setShown] = B.useState(30),
     all = Array.isArray(p.posts) ? p.posts : [],
     vid = (q) => (Array.isArray(q.items) ? q.items.find((v) => v && v.kind === "video") : null),
-    reels = all
+    reels0 = all
       .filter((q) => vid(q))
       .slice()
       .sort(
@@ -15971,8 +15933,45 @@ function BgProfileTabs(p) {
           (b.profilePinnedAt ? 1 : 0) - (a.profilePinnedAt ? 1 : 0) ||
           (a.profilePinnedAt && b.profilePinnedAt ? String(b.profilePinnedAt).localeCompare(String(a.profilePinnedAt)) : 0) ||
           String(b.createdAt).localeCompare(String(a.createdAt)),
-      ),
-    cur = openId ? all.find((q) => q.id === openId) : null;
+      );
+  const reels = window.bgSerOrder ? window.bgSerOrder(reels0, (q) => q.text || q.body || q.content || "", (q) => (q.profilePinnedAt ? "1" : "0")) : reels0;
+  /* Seriados do perfil: uma janela por seriado (capa do 1.º episódio); ao tocar abre o seriado completo */
+  const serGroups = (() => {
+    const g = {}, R = /^\uD83D\uDCFA (.+?) \u00B7 Ep\. (\d+)/;
+    all.forEach((q) => {
+      const m = R.exec(String(q.text || q.body || "").trim());
+      if (!m || !vid(q)) return;
+      const k = m[1].trim().toLowerCase();
+      (g[k] = g[k] || { name: m[1].trim(), eps: [] }).eps.push({ q, ep: +m[2] });
+    });
+    return Object.values(g)
+      .map((s0) => {
+        s0.eps.sort((a, b) => a.ep - b.ep || String(a.q.createdAt).localeCompare(String(b.q.createdAt)));
+        s0.last = s0.eps.reduce((m, e) => (String(e.q.createdAt) > m ? String(e.q.createdAt) : m), "");
+        return s0;
+      })
+      .sort((a, b) => b.last.localeCompare(a.last));
+  })();
+  const serView = serGroups.length === 0
+    ? u.jsx("p", { className: "text-center px-8 py-12 text-sm", style: { color: k.mute }, children: window.BG_L("No series yet.", "Ainda n\u00E3o h\u00E1 seriados.") })
+    : u.jsx("div", {
+        style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 2 },
+        children: serGroups.map((s0) => {
+          const first = s0.eps[0].q, v0 = vid(first);
+          return u.jsxs("button", {
+            key: s0.name,
+            onClick: () => { if (window.bgSeries && window.bgSeries.open) window.bgSeries.open(s0.name, undefined, undefined, first.userId); },
+            "aria-label": s0.name,
+            style: { position: "relative", aspectRatio: "9 / 16", overflow: "hidden", background: "#000", border: 0, padding: 0 },
+            children: [
+              v0.cover ? u.jsx("img", { src: v0.cover, alt: "", loading: "lazy", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none", background: "#000" } }) : u.jsx(BgReelThumb, { src: v0.url }),
+              u.jsx("span", { style: { position: "absolute", left: 6, top: 5, fontSize: 12, fontWeight: 800, color: "#fff", background: "rgba(0,0,0,.6)", borderRadius: 10, padding: "2px 7px" }, children: "\uD83D\uDCFA " + s0.eps.length + " ep." }),
+              u.jsx("span", { style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "18px 6px 6px", color: "#fff", fontSize: 12, fontWeight: 800, textShadow: "0 1px 4px rgba(0,0,0,.9)", background: "linear-gradient(transparent, rgba(0,0,0,.75))", textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: s0.name }),
+            ],
+          });
+        }),
+      });
+  const cur = openId ? all.find((q) => q.id === openId) : null;
   B.useEffect(() => {
     const rid = window.__bgOpenReel;
     if (rid && all.some((q) => q.id === rid)) { window.__bgOpenReel = null; setTab("reels"); setOpenId(rid); }
@@ -15983,20 +15982,22 @@ function BgProfileTabs(p) {
         role: "tablist",
         className: "flex gap-2 px-4 py-2 mb-2",
         style: { background: k.card },
-        children: [["all", "Todos"], ["reels", x("reels")]].map(([id, label]) =>
+        children: [["all", "Todos"], ["reels", x("reels")], ["series", window.BG_L("Series", "Seriados")]].map(([id, label]) =>
           u.jsx("button", {
             role: "tab",
             "aria-selected": tab === id,
             onClick: () => setTab(id),
             className: "flex-1 py-2.5 rounded-full text-sm font-bold",
-            style: tab === id ? { background: k.saffron, color: k.onAccent } : { background: k.paper, color: k.ink },
+            style: { flex: "1 1 0%", minWidth: 0, padding: "10px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(tab === id ? { background: k.saffron, color: k.onAccent } : { background: k.paper, color: k.ink }) },
             children: label,
           }, id),
         ),
       }),
-      tab !== "reels"
+      tab === "all"
         ? u.jsx(Pt_, { posts: all, rr: p.rr, isMe: p.isMe, adsOff: p.adsOff })
-        : reels.length === 0
+        : tab === "series"
+          ? serView
+          : reels.length === 0
           ? u.jsx("p", { className: "text-center px-8 py-12 text-sm", style: { color: k.mute }, children: x("noReels") })
           : u.jsxs("div", {
               children: [
@@ -20786,7 +20787,7 @@ function paintHyper(g,col,w,o){
    g.beginPath();g.moveTo(s*w*.46,bt+w*.03);g.lineTo(s*w*.2,bt+w*.05);g.lineTo(s*w*.2,bt+w*.065);g.lineTo(s*w*.44,bt+w*.06);g.closePath();g.fill();g.shadowBlur=0});
   const gr=()=>{g.beginPath();g.ellipse(0,-w*.15,w*.17,w*.046,0,0,TAU)};
   gr();g.fillStyle='#07080b';g.fill();gr();g.strokeStyle='#e4e9f0';g.lineWidth=w*.01;g.stroke();
-  g.save();g.font='italic 900 '+(w*.1).toFixed(1)+'px Georgia,"Times New Roman",serif';{const bw=g.measureText('Bengu').width;if(bw>w*.26)g.font='italic 900 '+(w*.1*w*.26/bw).toFixed(1)+'px Georgia,"Times New Roman",serif'}g.textAlign='center';g.textBaseline='middle';g.fillStyle='#FFB020';g.fillText('Bengu',0,-w*.15+w*.004);g.restore();
+  g.save();g.font='italic 900 '+(w*.078).toFixed(1)+'px Georgia,"Times New Roman",serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#FFB020';g.fillText('Bengu',0,-w*.15+w*.004);g.restore();
   g.fillStyle='#101114';rr(g,-w*.44,bb-w*.02,w*.88,w*.03,w*.01);g.fill();
   [-1,1].forEach(s=>{g.fillStyle='#0b0c0f';rr(g,s*w*.36-w*.07,bt+w*.075,w*.14,w*.03,w*.01);g.fill()});
  }
@@ -21211,13 +21212,12 @@ function mkCar(kd){if(kd==='bus')return mkBus();if(kd==='truck')return mkTruck()
  [-1,1].forEach(s=>{const im=s<0?il:ir;g.add(B(w*.21,H*.09,len*.014,tm,s*hb*.5,H*.375,T(1)+4),B(w*.17,H*.045,len*.014,im,s*hb*.6,H*.285,T(1)+4),B(w*.09,H*.05,len*.014,rv,s*hb*.3,H*.215,T(1)+4),B(w*.08,H*.04,len*.012,im,s*hb*.8,H*fh*.55,T(0)-4))});
  if(kd==='sport'){g.add(B(w*.7,H*.025,len*.04,bm,0,H*(rh+.005),T(.955)))}
  if(kd==='hyper'){g.add(B(w*.84,H*.035,len*.045,dk,0,H*(rh+.03),T(.95)),B(w*.03,H*.1,len*.03,dk,-w*.26,H*(rh-.02),T(.95)),B(w*.03,H*.1,len*.03,dk,w*.26,H*(rh-.02),T(.95)));
- const bcv=document.createElement('canvas');bcv.width=512;bcv.height=160;const bcx=bcv.getContext('2d');bcx.translate(512,0);bcx.scale(-1,1);
+ const bcv=document.createElement('canvas');bcv.width=512;bcv.height=160;const bcx=bcv.getContext('2d');
  bcx.fillStyle='#07080b';bcx.beginPath();bcx.ellipse(256,80,250,66,0,0,TAU);bcx.fill();
  bcx.lineWidth=14;bcx.strokeStyle='#e4e9f0';bcx.beginPath();bcx.ellipse(256,80,250,66,0,0,TAU);bcx.stroke();
- bcx.fillStyle='#FFB020';bcx.font='italic 900 92px Georgia,"Times New Roman",serif';bcx.textAlign='center';bcx.textBaseline='middle';bcx.fillText('Bengu',256,86);
- const btx=new THREE.CanvasTexture(bcv),bmat=new THREE.MeshBasicMaterial({map:btx,transparent:true,side:THREE.DoubleSide});
- const bdg=new THREE.Mesh(new THREE.PlaneGeometry(w*.44,w*.1375),bmat);bdg.position.set(0,H*.27,T(0)-2.2);bdg.rotation.y=Math.PI;g.add(bdg);
- [-1,1].forEach(s=>{const sd=new THREE.Mesh(new THREE.PlaneGeometry(w*.42,w*.131),bmat);sd.position.set(s*(hb+2),H*.3,T(.42));sd.rotation.y=s*Math.PI/2;g.add(sd)})}
+ bcx.fillStyle='#FFB020';bcx.font='italic 900 118px Georgia,"Times New Roman",serif';bcx.textAlign='center';bcx.textBaseline='middle';bcx.fillText('Bengu',256,86);
+ const bdg=new THREE.Mesh(new THREE.PlaneGeometry(w*.4,w*.125),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(bcv),transparent:true,side:THREE.DoubleSide}));
+ bdg.position.set(0,H*.27,T(0)-2.2);bdg.rotation.y=Math.PI;g.add(bdg)}
  if(kd==='muscle')g.add(B(w*.26,H*.05,len*.12,dk,0,H*(fh+.065),T(.22)));
  const ch=M3('#c9ced4',{metalness:.95,roughness:.15,envMap:E}),pil=(a,b,t)=>{const A=new THREE.Vector3(...a),V=new THREE.Vector3(...b),m=new THREE.Mesh(new THREE.BoxGeometry(t,t,A.distanceTo(V)),bm);m.position.copy(A).add(V).multiplyScalar(.5);m.lookAt(V);return m};
  [-1,1].forEach(s=>g.add(B(w*.006,H*.014,len*(tb-ta+.06),ch,s*(hb+1),H*(fh+.04),T((ta+tb)/2)),B(w*.004,H*.016,len*.03,ch,s*(hb+3),H*(fh-.04),T(ta+.1)),B(w*.07,H*.03,len*.01,hl,s*hb*.6,H*.2,T(0)-3),B(w*.01,H*.04,len*.5,dk,s*(hb-w*.005),H*.16,T(.5))));
@@ -21778,7 +21778,7 @@ function snd(){if(ac||S.snd!=='1')return;try{ac=new(window.AudioContext||window.
 function engine(r,v,gas,off,mud,dt){const t=ac.currentTime,tk=(v.k==='truck'||v.k==='trailer'||v.k==='bus'),TP=tk?[.12,.22,.34,.5,.7,1]:[.16,.28,.42,.58,.78,1];
  let rp=r/TP[gG-1];if(rp>.94&&gG<6){gG++;shT=.2}else if(rp<.4&&gG>1){gG--;shT=.1}
  rp=cl(r/TP[gG-1],.25,1);shT=Math.max(0,shT-dt);rpmS+=(rp-rpmS)*Math.min(1,dt*(shT>0?11:20));
- const rpm=rpmS*(gas?1:.9),f=(tk?22:v.k==='hyper'?24:v.k==='sport'||v.k==='muscle'?30:26)+rpm*(tk?50:v.k==='hyper'?56:110),mul=shT>0?.6:1;
+ const rpm=rpmS*(gas?1:.9),f=(tk?22:v.k==='sport'||v.k==='muscle'||v.k==='hyper'?30:26)+rpm*(tk?50:110),mul=shT>0?.6:1;
  osc.frequency.setTargetAtTime(f,t,.04);o2.frequency.setTargetAtTime(f*1.012,t,.04);o3.frequency.setTargetAtTime(f*.5,t,.04);lf.frequency.setTargetAtTime(f*.5,t,.04);
  fl.frequency.setTargetAtTime(220+rpm*1100+(gas?450:0),t,.06);gn.gain.setTargetAtTime(S.snd==='1'?(.05+rpm*.04+(gas?.03:0))*mul:0,t,.05);
  ng.gain.setTargetAtTime(S.snd==='1'?r*.08+(off?.07:0)+(mud?.05:0):0,t,.1);nfl.frequency.setTargetAtTime(500+r*2200,t,.1)}
@@ -23497,14 +23497,6 @@ document.addEventListener("play",function(e){
 document.addEventListener("pause",function(e){if(e.target===dv)stopDub()},true);
 document.addEventListener("seeking",function(e){if(e.target===dv){SY.cancel();said=-1}},true);
 setInterval(tick,300);
-})();
-</script>
-<script>/* BENGU: publicações sem descarga — o gravador de voz fica bloqueado enquanto um destes vídeos toca; quando a app sai do primeiro plano (início de gravação de ecrã) o conteúdo protegido fica escondido */
-(function(){
-window.__bgNoDlPlaying=new Set();
-window.bgRecBlocked=function(){return window.__bgNoDlPlaying.size>0};
-window.bgRecNotice=function(){var d=document.createElement("div");d.textContent="🔒 Não é possível gravar voz com um vídeo protegido a tocar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:100030;padding:12px 14px;border-radius:12px;background:#12183A;color:#fff;font:600 14px system-ui,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.45)";document.body.append(d);setTimeout(function(){d.remove()},2600)};
-document.addEventListener("visibilitychange",function(){var c=document.documentElement.classList;if(document.visibilityState==="hidden")c.add("bg-shield");else c.remove("bg-shield")});
 })();
 </script>
 </body>

@@ -22421,6 +22421,7 @@ function viewVault(b){
  function sign(p){return fetch(SB+"/object/sign/"+BK+"/"+p,{method:"POST",headers:hd(),body:JSON.stringify({expiresIn:300})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.signedURL)throw new Error("sign");return SB+j.signedURL})})}
  b.append(el("h3","margin:4px 0","🔒 Espaço privado"),el("p","font-size:12px;opacity:.75;margin:0 0 10px","Guarda aqui os teus ficheiros (fotos, vídeos, documentos). Só tu consegues vê-los: não aparecem no teu perfil nem a mais ninguém. Máximo "+MAXMB+" MB por ficheiro."));
  if(!me()){b.append(el("p","opacity:.85","Inicia sessão para usar o espaço privado."));return}
+ if(!(window.bgIsPlus&&window.bgIsPlus())){lockBox(b,"🔒 O espaço privado é só para contas verificadas ou Premium (com selo).");return}
  var inp=el("input","display:none");inp.type="file";inp.multiple=true;
  var up=el("button",BTN+";margin-bottom:10px","➕ Adicionar ficheiros"),st=el("p","font-size:12px;opacity:.8;margin:0 0 8px"),box=el("div");
  up.onclick=function(){inp.click()};b.append(inp,up,st,box);

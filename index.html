@@ -2971,6 +2971,12 @@ function tok(){try{return JSON.parse(localStorage.getItem("sb-cnpkgauzhoyzlhtcex
 function hd(){return{apikey:K,Authorization:"Bearer "+tok(),"Content-Type":"application/json"}}
 function cat(n){return KIND[n.kind]||"Outras notificações"}
 function prefs(){try{return JSON.parse(localStorage.getItem("bg_notif"))||{}}catch(e){return{}}}
+function hidGet(){try{return JSON.parse(localStorage.getItem("bg_notif_hidden"))||[]}catch(e){return[]}}
+function hid(id){return hidGet().indexOf(String(id))>=0}
+function rm(ids){if(!ids.length)return;var h=hidGet().concat(ids.map(String)).slice(-1000);try{localStorage.setItem("bg_notif_hidden",JSON.stringify(h))}catch(e){}
+ var gone={};ids.forEach(function(i){gone[String(i)]=1});list=list.filter(function(n){return!gone[String(n.id)]});paint();
+ /* tenta apagar também no servidor (se as regras o permitirem); caso contrário fica apenas escondida neste aparelho */
+ try{fetch(U+"/rest/v1/bengu_notifications?id=in.("+ids.map(function(i){return encodeURIComponent(i)}).join(",")+")",{method:"DELETE",headers:hd()}).catch(function(){})}catch(e){}}
 function off(c){var v=prefs()["c:"+c];return v?v.length===0:c==="Páginas que segues"}
 function vis(){return list.filter(function(n){return!off(cat(n))})}
 function unread(){return vis().filter(function(n){return!n.read_at}).length}
@@ -2982,7 +2988,7 @@ function paint(){var b=document.querySelector('button[aria-label="Notificações
  if(!s){s=el("span","position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#d62828;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-sizing:border-box");s.setAttribute("data-bgbadge","1");b.style.position="relative";b.appendChild(s)}
  s.textContent=n>99?"99+":String(n)}
 function load(){if(!tok()||busy)return;busy=true;
- fetch(U+"/rest/v1/bengu_notifications?select=id,kind,title,body,created_at,read_at&order=created_at.desc&limit=100",{headers:hd()}).then(function(r){return r.ok?r.json():null}).then(function(r){busy=false;if(Array.isArray(r)){list=r.filter(function(n){return typeof window.bengu_adm_ok!="function"||window.bengu_adm_ok(n)});paint()}}).catch(function(){busy=false})}
+ fetch(U+"/rest/v1/bengu_notifications?select=id,kind,title,body,created_at,read_at&order=created_at.desc&limit=100",{headers:hd()}).then(function(r){return r.ok?r.json():null}).then(function(r){busy=false;if(Array.isArray(r)){list=r.filter(function(n){return!hid(n.id)&&(typeof window.bengu_adm_ok!="function"||window.bengu_adm_ok(n))});paint()}}).catch(function(){busy=false})}
 function markRead(){if(!list.some(function(n){return!n.read_at}))return;var now=new Date().toISOString();
  fetch(U+"/rest/v1/bengu_notifications?read_at=is.null",{method:"PATCH",headers:hd(),body:JSON.stringify({read_at:now})}).then(function(r){if(r.ok){list.forEach(function(n){if(!n.read_at)n.read_at=now});paint()}}).catch(function(){})}
 window.bengu_notif_center=function(){
@@ -2999,7 +3005,8 @@ window.bengu_notif_center=function(){
   b.onclick=function(){sel=k;drawChips();draw()};chips.append(b)})}
  function draw(){box.replaceChildren();var items=vis().filter(function(n){return sel==="Todas"||cat(n)===sel});
   if(!items.length)box.append(el("p","opacity:.7",sel==="Todas"?"Ainda não há notificações.":"Sem notificações em “"+sel+"”."));
-  items.forEach(function(n){var d=el("div","padding:10px;margin:6px 0;border-radius:10px;background:"+(was[n.id]?"#26306b":"#1b1f48"));
+   if(items.length){var ca=el("button","border:0;background:transparent;color:#ff8a80;font-size:13px;font-weight:700;padding:4px 0","🗑 Limpar "+(sel==="Todas"?"todas":"esta categoria"));ca.onclick=function(){if(!confirm("Remover "+items.length+" notificação(ões) da lista?"))return;rm(items.map(function(z){return z.id}));drawChips();draw()};box.append(ca)}
+  items.forEach(function(n){var d=el("div","position:relative;padding:10px 40px 10px 10px;margin:6px 0;border-radius:10px;background:"+(was[n.id]?"#26306b":"#1b1f48")),rb=el("button","position:absolute;top:4px;right:4px;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#ff8a80;font-size:16px","🗑");rb.setAttribute("aria-label","Remover notificação");rb.onclick=function(ev){ev.stopPropagation();rm([n.id]);drawChips();draw()};d.append(rb);
    d.append(el("div","font-size:11px;opacity:.6;margin-bottom:2px",cat(n)),el("div","font-weight:"+(was[n.id]?800:600),(was[n.id]?"● ":"")+n.title));
    if(n.body)d.append(el("div","font-size:13px;opacity:.8;margin-top:2px",n.body));d.append(el("div","font-size:12px;opacity:.55;margin-top:4px",ago(n.created_at)));
    if(n.kind==="message"){d.style.cursor="pointer";d.append(el("div","font-size:12px;font-weight:700;color:#f5b400;margin-top:4px","Abrir conversa ›"));d.setAttribute("role","button");d.onclick=function(){openMsg(n,o)}}

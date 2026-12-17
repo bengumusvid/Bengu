@@ -22413,7 +22413,7 @@ function viewScheduled(b){
 
 /* ---------- BENGU: Espaço privado (ficheiros só do próprio utilizador) ---------- */
 function viewVault(b){
- var BK="cofre",SB=U+"/storage/v1",MAXMB=50,cur=[];
+ var BK="cofre",SB=U+"/storage/v1",MAXMB=50,QUOTA=500*1048576,used=0,cur=[];
  function sh(extra){var o={apikey:K,Authorization:"Bearer "+tok()};if(extra)for(var k in extra)o[k]=extra[k];return o}
  function shown(n){return String(n).replace(/^\d{10,}-/,"")}
  function sz(n){return n>1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round((n||0)/1024))+" KB"}
@@ -22423,14 +22423,17 @@ function viewVault(b){
  function sign(p){return fetch(SB+"/object/sign/"+BK+"/"+p,{method:"POST",headers:hd(),body:JSON.stringify({expiresIn:300})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.signedURL)throw new Error("sign");return SB+j.signedURL})})}
  function list(prefix){return fetch(SB+"/object/list/"+BK,{method:"POST",headers:hd(),body:JSON.stringify({prefix:prefix,limit:1000,offset:0,sortBy:{column:"name",order:"asc"}})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error("list");return j||[]})})}
  function walk(prefix){return list(prefix).then(function(rows){var out=[],subs=[];rows.forEach(function(x){if(x.id)out.push(prefix+x.name);else subs.push(walk(prefix+x.name+"/"))});return Promise.all(subs).then(function(r){r.forEach(function(a){out=out.concat(a)});return out})})}
+ function usage(prefix){return list(prefix).then(function(rows){var t=0,subs=[];rows.forEach(function(x){if(x.id)t+=(x.metadata&&x.metadata.size)||0;else subs.push(usage(prefix+x.name+"/"))});return Promise.all(subs).then(function(r){r.forEach(function(n){t+=n});return t})})}
  function removeMany(paths){if(!paths.length)return Promise.resolve();return fetch(SB+"/object/"+BK,{method:"DELETE",headers:hd(),body:JSON.stringify({prefixes:paths})}).then(function(r){if(!r.ok)throw new Error("del")})}
- b.append(el("h3","margin:4px 0","🔒 Espaço privado"),el("p","font-size:12px;opacity:.75;margin:0 0 10px","Guarda aqui os teus ficheiros (fotos, vídeos, documentos). Só tu consegues vê-los: não aparecem no teu perfil nem a mais ninguém. Máximo "+MAXMB+" MB por ficheiro."));
+ b.append(el("h3","margin:4px 0","🔒 Espaço privado"),el("p","font-size:12px;opacity:.75;margin:0 0 10px","Guarda aqui os teus ficheiros (fotos, vídeos, documentos). Só tu consegues vê-los: não aparecem no teu perfil nem a mais ninguém. Máximo "+MAXMB+" MB por ficheiro e 500 MB no total."));
  if(!me()){b.append(el("p","opacity:.85","Inicia sessão para usar o espaço privado."));return}
  if(!(window.bgIsPlus&&window.bgIsPlus())){lockBox(b,"🔒 O espaço privado é só para contas verificadas ou Premium (com selo).");return}
  var inp=el("input","display:none");inp.type="file";inp.multiple=true;
  var bar=el("div","display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"),up=el("button",BTN,"➕ Ficheiros"),nf=el("button",BTN+";background:#2a2f66;color:#fff","📁 Nova pasta"),
-  crumb=el("div","font-size:13px;font-weight:700;margin:4px 0;word-break:break-word"),st=el("p","font-size:12px;opacity:.8;margin:0 0 8px"),box=el("div");
- bar.append(up,nf);b.append(inp,bar,crumb,st,box);
+  crumb=el("div","font-size:13px;font-weight:700;margin:4px 0;word-break:break-word"),qt=el("div","margin:6px 0 4px"),st=el("p","font-size:12px;opacity:.8;margin:0 0 8px"),box=el("div");
+ bar.append(up,nf);b.append(inp,bar,qt,crumb,st,box);
+ function showQ(){var pc=Math.min(100,Math.round(used/QUOTA*100));qt.replaceChildren(el("div","font-size:12px;opacity:.85;margin-bottom:4px","Espaço usado: "+sz(used)+" de 500 MB ("+pc+"%)"));var tr=el("div","height:8px;border-radius:6px;background:#2a2f66;overflow:hidden"),fl=el("div","height:100%;width:"+pc+"%;background:"+(pc>=90?"#c62828":"#f5b400"));tr.append(fl);qt.append(tr)}
+ function refreshUsed(){return usage(me()+"/").then(function(n){used=n;showQ();return n}).catch(function(){})}
  up.onclick=function(){inp.click()};
  nf.onclick=function(){
   var n=prompt("Nome da pasta:");if(n==null)return;n=clean(n.trim()).slice(0,40);if(!n){alert("Nome inválido.");return}
@@ -22439,6 +22442,7 @@ function viewVault(b){
  function card(icon,name,meta){var c=el("div","display:flex;align-items:center;gap:8px;background:#1b1f48;border-radius:12px;padding:10px;margin:6px 0"),l=el("div","flex:1;min-width:0"),t=el("div","font-size:14px;word-break:break-word",icon+"  "+name);l.append(t);if(meta)l.append(el("div","font-size:11px;opacity:.65;margin-top:2px",meta));c.append(l);return{c:c,l:l}}
  function dBtn(){return el("button","border:0;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700;background:#c62828;color:#fff","🗑")}
  function load(){
+  refreshUsed();
   crumb.textContent="";var home=el("span","cursor:pointer;text-decoration:underline","🔒 Início");home.onclick=function(){cur=[];load()};crumb.append(home);
   cur.forEach(function(f,k){crumb.append(document.createTextNode(" / "));var s=el("span","cursor:pointer;text-decoration:underline",f);s.onclick=function(){cur=cur.slice(0,k+1);load()};crumb.append(s)});
   if(offNow()){box.replaceChildren(el("p","opacity:.85","Precisas de internet para ver o espaço privado."));return}
@@ -22468,14 +22472,15 @@ function viewVault(b){
   }).catch(function(){box.replaceChildren(el("p","opacity:.85","Não foi possível carregar os ficheiros."))})}
  inp.onchange=function(){
   var fs=[].slice.call(inp.files||[]);inp.value="";if(!fs.length)return;if(offNow()){alert("Precisas de internet para enviar ficheiros.");return}
-  up.disabled=true;var i=0,ok=0,pre=base();
-  (function next(){
-   if(i>=fs.length){up.disabled=false;up.textContent="➕ Ficheiros";if(ok<fs.length)alert("Alguns ficheiros não foram enviados (ficheiro grande demais ou sem ligação).");load();return}
+  up.disabled=true;var i=0,ok=0,full=false,pre=base();
+  refreshUsed().then(function(){(function next(){
+   if(i>=fs.length){up.disabled=false;up.textContent="➕ Ficheiros";if(full)alert("Espaço cheio: o limite é 500 MB por conta. Apaga ficheiros para libertar espaço.");else if(ok<fs.length)alert("Alguns ficheiros não foram enviados (ficheiro grande demais ou sem ligação).");load();return}
    var f=fs[i++];up.textContent="A enviar "+i+"/"+fs.length+"…";
    if(f.size>MAXMB*1048576){return next()}
+   if(used+f.size>QUOTA){full=true;return next()}
    var p=pre+Date.now()+"-"+(clean(f.name).slice(-80)||"ficheiro");
-   fetch(SB+"/object/"+BK+"/"+p,{method:"POST",headers:sh({"Content-Type":f.type||"application/octet-stream","x-upsert":"false"}),body:f}).then(function(r){if(r.ok)ok++;next()}).catch(function(){next()})
-  })()};
+   fetch(SB+"/object/"+BK+"/"+p,{method:"POST",headers:sh({"Content-Type":f.type||"application/octet-stream","x-upsert":"false"}),body:f}).then(function(r){if(r.ok){ok++;used+=f.size;showQ()}next()}).catch(function(){next()})
+  })()})};
  load()}
 
 /* botão flutuante */

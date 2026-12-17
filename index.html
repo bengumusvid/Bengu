@@ -4618,6 +4618,31 @@ function openFavs(){
  if(!o.e.length)body.append(mk("p","opacity:.65;margin:0",L("None yet. Tap ♡ on an episode.","Ainda nenhum. Toque em ♡ num episódio.")));
  o.e.forEach(function(x){row(x.n+" · Ep. "+x.e,function(){open(x.n,x.e,"play")},function(){toggleE(x.n,x.e)})});
  ov.append(top,body);document.body.append(ov)}
+/* ecrã inteiro: o episódio seguinte continua no mesmo ecrã inteiro (troca a fonte do mesmo <video>) */
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function isFs(v){var f=fsEl();return!!(v&&(v.webkitDisplayingFullscreen||(f&&(f===v||f.contains(v)))))}
+function swapFs(v,url,onExit){
+ v.__bgExit=onExit||null;
+ if(!v.__bgOrig){
+  v.__bgOrig=v.getAttribute("src")||v.currentSrc||"";
+  var cleanup=function(){document.removeEventListener("fullscreenchange",chk);document.removeEventListener("webkitfullscreenchange",chk);v.removeEventListener("webkitendfullscreen",cleanup);
+   var o=v.__bgOrig,ex=v.__bgExit;v.__bgOrig=null;v.__bgExit=null;v.__bgName=v.__bgEp=v.__bgWho=null;
+   try{v.pause();if(o){v.src=o;v.load()}}catch(e){}
+   if(ex)ex()},
+   chk=function(){if(!isFs(v))cleanup()};
+  document.addEventListener("fullscreenchange",chk);document.addEventListener("webkitfullscreenchange",chk);v.addEventListener("webkitendfullscreen",cleanup)}
+ v.src=url;var p=v.play();if(p&&p.catch)p.catch(function(){})}
+function nextOf(name,ep,who){
+ var q=encodeURIComponent("📺 "+name.replace(/[*%,()]/g,"*")+" · Ep.*");
+ return Promise.all([
+  get("posts?select=id,user_id,body,media,created_at&body=ilike."+q+"&limit=300").catch(function(){return[]}),
+  get("bengu_page_posts?select=id,author_id,body,media,created_at&body=ilike."+q+"&limit=300").catch(function(){return[]})
+ ]).then(function(r){
+  var best=null,all=r[0].map(function(x){return{x:x,w:x.user_id}}).concat(r[1].map(function(x){return{x:x,w:x.author_id}}));
+  all.forEach(function(o){var m=RE.exec(o.x.body||"");if(!m||m[1].toLowerCase()!==name.toLowerCase())return;if(who&&o.w!==who)return;
+   var e=+m[2];if(e<=ep)return;var vm=(Array.isArray(o.x.media)?o.x.media:[]).filter(function(i){return i&&i.kind==="video"&&i.url})[0];if(!vm)return;
+   if(!best||e<best.ep)best={ep:e,t:m[3]||"",url:vm.url,who:o.w}});
+  return best})}
 function open(name,focusEp,mode,who){
  close();
  ov=mk("div","position:fixed;inset:0;z-index:100003;background:#14163a;color:#fff;overflow:auto;-webkit-overflow-scrolling:touch;font-family:inherit");
@@ -4664,7 +4689,7 @@ function open(name,focusEp,mode,who){
      var fe=mk("button","border:0;background:none;color:#fff;font-size:22px;padding:0 4px",isFavE(name,x.ep)?"♥":"♡");fe.setAttribute("aria-label",L("Favorite episode","Episódio favorito"));
      fe.onclick=function(){var on=toggleE(name,x.ep);fe.textContent=on?"♥":"♡";if(onlyFav)draw()};h.append(fe);x._c=c;x._v=null;
      c.append(h,mk("div","font-size:12px;opacity:.65;margin-bottom:8px",(names[x.who]?names[x.who]+" · ":"")+new Date(x.created_at).toLocaleDateString()));
-     (Array.isArray(x.media)?x.media:[]).forEach(function(m){if(m&&m.kind==="video"&&m.url){var v=mk("video","width:100%;max-height:60vh;border-radius:10px;background:#000;margin-bottom:8px");v.src=m.url;v.controls=true;v.playsInline=true;v.preload="none";v.onplay=function(){vids.forEach(function(o){if(o!==v)o.pause()})};v.onended=function(){nextEp(x)};if(!x._v)x._v=v;vids.push(v);c.append(v)}});
+     (Array.isArray(x.media)?x.media:[]).forEach(function(m){if(m&&m.kind==="video"&&m.url){var v=mk("video","width:100%;max-height:60vh;border-radius:10px;background:#000;margin-bottom:8px");v.src=m.url;v.controls=true;v.playsInline=true;v.preload="none";v.onplay=function(){vids.forEach(function(o){if(o!==v)o.pause()})};v.onended=function(){var cx=v.__cx||x;if(isFs(v)){var nx=list[list.indexOf(cx)+1];if(nx&&nx._v){v.__cx=nx;swapFs(v,nx._v.src,function(){var l=v.__cx;v.__cx=null;if(l&&l._c)l._c.scrollIntoView({block:"start"})})}else note(L("That was the last episode.","Esse foi o último episódio."));return}nextEp(x)};if(!x._v)x._v=v;vids.push(v);c.append(v)}});
      if(x.cap)c.append(mk("div","white-space:pre-wrap;line-height:1.4",x.cap));
      body.append(c);if(!mode&&focusEp&&x.ep===focusEp&&!target)target=c});
     if(target)setTimeout(function(){target.scrollIntoView({block:"start"})},50);
@@ -4686,6 +4711,9 @@ document.addEventListener("ended",function(e){
   /* descobre o autor do vídeo que terminou, para seguir os episódios dele e não de outra pessoa com o mesmo nome de série */
   var who=null;try{var nz=function(u){return String(u||"").split("#")[0]},sr=nz(v.currentSrc||v.src),ps=(window.__bgVidSrc&&window.__bgVidSrc.posts)||[];
    for(var pi=0;pi<ps.length&&!who;pi++){var its=ps[pi].items||ps[pi].media||[];if(its.some(function(it){return it&&nz(it.url)===sr}))who=ps[pi].userId||ps[pi].user_id||null}}catch(e2){}
+  if(isFs(v)){var nm=v.__bgName||m[1].trim(),ce=v.__bgEp||+m[2],w2=v.__bgWho||who;
+   nextOf(nm,ce,w2).then(function(n){if(!n){note(L("That was the last episode.","Esse foi o último episódio."));return}
+    v.__bgName=nm;v.__bgEp=n.ep;v.__bgWho=w2||n.who;swapFs(v,n.url,null);note("📺 "+nm+" · Ep. "+n.ep+(n.t?" — "+n.t:""))});return}
   open(m[1].trim(),+m[2],"next",who)},true);
 
 function caretNode(x,y){try{if(document.caretRangeFromPoint){var r=document.caretRangeFromPoint(x,y);return r&&{n:r.startContainer,o:r.startOffset}}if(document.caretPositionFromPoint){var p=document.caretPositionFromPoint(x,y);return p&&{n:p.offsetNode,o:p.offset}}}catch(e){}return null}
